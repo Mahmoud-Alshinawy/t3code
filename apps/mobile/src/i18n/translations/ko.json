@@ -237,6 +237,8 @@
   "4254e3d054697333": ["다음 초기화 ", ["time"]],
   "d476966d0432c477": [["time"], " 초기화"],
   "d4111b58decfa721": "초기화 시간을 알 수 없음",
+  "05ff62573c8558f7": "Agent-Lend request failed.",
+  "2af14385ce8c76d3": "Agent-Lend is unavailable on this environment.",
   "7f259835c8818a22": "URL 입력",
   "f2c28d57ce1b0bae": "PIP를 사용할 수 없습니다",
   "3e2baa73d40b4fe6": "이 주소를 열 수 없습니다",
@@ -2979,6 +2981,14 @@
   "4a2528bddfc4b083": "요청에 실패했습니다.",
   "cae1855877242c2a": "바꾸는 중…",
   "2972f2817ea47c52": "연결 중…",
+  "94aa319882f87232": "Install agent-lend on this environment to get started.",
+  "086af054ba12f795": "Single-use invite",
+  "f7b96a21de3257f9": "Copy invite",
+  "204c7f85358e2653": "Join a friend",
+  "708763decc7bdb2b": "Invite token",
+  "7ed257a17b4f0f13": "Join",
+  "1e76c203c85af481": "Agent-Lend",
+  "8e87a705b94895b2": "Running",
   "eeb8a7b783677172": "바꾸기",
   "ff4857d648aecb3d": "연결",
   "dfee3fb99d0ae924": "새로 만들기",
@@ -3193,6 +3203,12 @@
   "7a9cc9da672fd662": "이 환경이 연결되어 있지 않거나, 이 연결에서는 해당 음성 모델을 사용할 수 없습니다.",
   "b6aae8d6ff8b786e": "이 연결에서는 이 환경의 설정을 변경할 수 없습니다.",
   "5ec2998fb2e355f4": "모델 불러오는 중…",
+  "f9bb8d164411ea53": "Refresh friends",
+  "1a8f36a6f9c6c6ad": "Could not reach paired friends.",
+  "bfc31ff53ad5f61e": "Pair a friend in Providers settings.",
+  "a8b46de41a71c3c3": "No agents available.",
+  "32738deb3c249014": ["5h ", ["used"], "%"],
+  "196b3db9f5a4976d": ["Weekly ", ["used"], "%"],
   "3ac1369d8b4af862": "이 환경에는 나열할 모델이 없습니다.",
   "d7a188a723ac7d5a": [
     [
@@ -7512,6 +7528,23 @@
   "775c4a4f12684201": "입력 필요",
   "7648cd8201317d85": "실패",
   "cfc3f175863ddf0f": "중지됨",
+  "8175887471e4405f": "Start lending",
+  "9a9f9ba9b0890580": "Create invite",
+  "030626d10c11beb4": "Share usage summaries",
+  "7a4fbd96709cecaf": "Paired friends",
+  "65f67153312a3118": "No paired friends yet.",
+  "9cf4d5aa7762b02f": "Revoked",
+  "e8a381bd4a607afb": "Lending",
+  "2c52e20b61a732e5": "Borrowing",
+  "5a7db26fd2567d15": "Leases",
+  "f718e184e77093c2": ["Release ", ["agent"], " from ", ["friend"]],
+  "ef34f461bc1326ed": ["Revoke ", ["agent"], " for ", ["friend"]],
+  "b22cf644bc292776": "Choose provider",
+  "94ee149735776e03": "Request a lease?",
+  "e0d6bf5d9aedcbff": "Borrow for one hour with a $1 limit.",
+  "9c87c7017eb3f3f0": "Borrow for one hour with a 10% limit on the five-hour window.",
+  "44b7c08477214aeb": "Request",
+  "55deb73d09aefc3a": "Waiting for approval…",
   "914c456caa0095e0": [["provider"], " 플러그인 불러오는 중"],
   "51922e4821d3a5fd": [["provider"], " MCP 서버 시작 중"],
   "c357fbf49a743a2a": [["provider"], " 훅 불러오는 중"],
@@ -7565,7 +7598,13 @@
   "82aeb2358dc16045": [["groups"], " 대기 중"],
   "1bd9dfcadea4c554": [["groups"], " 실행 중"],
   "5caab9cd43475707": ["사용자 작업 대기 중 · ", ["kind"]],
-  "ece450a743ee54dc": ["사용자 작업 대기 중 · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "사용자 작업 대기 중 · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "조치 필요",
   "94d9357656f20c22": ["사용자 작업 대기 중 · ", ["tasks"]],
   "d0a56145cb89b208": "서브에이전트 대기 중",
@@ -12829,7 +12868,13 @@
   "e94e473de6830d10": "그룹",
   "a65290b28738cfdc": "그룹을 업데이트할 수 없음",
   "fd27cb192580730f": [
-    ["count", "plural", { "other": ["스레드 ", ["count"], "개를 업데이트할 수 없음"] }]
+    [
+      "count",
+      "plural",
+      {
+        "other": ["스레드 ", ["count"], "개를 업데이트할 수 없음"]
+      }
+    ]
   ],
   "c2cb29128044e0d2": "새 그룹",
   "2cec26b48868bb17": "만들기",
@@ -12837,7 +12882,15 @@
   "3399ff8d8652ca56": "스레드는 현재 목록에 그대로 남습니다.",
   "9f93cd2411723c4a": "스레드를 길게 누르세요. ‘더 보기’ → ‘그룹에 추가’를, 이미 그룹에 있으면 ‘더 보기’ → ‘그룹’을 선택하세요. 포크와 에이전트가 시작한 스레드는 자동으로 추가됩니다. 서브에이전트는 별도로 유지됩니다.",
   "3842b7c563d94e76": "스레드를 길게 누르고 ‘더 보기’에서 ‘그룹에 추가’ 또는 ‘그룹으로 이동’을 선택하세요. ‘분류’가 있으면 그 안에 있습니다. 포크와 에이전트가 시작한 스레드는 자동으로 추가됩니다. 서브에이전트는 별도로 유지됩니다.",
-  "47cd1f3aafc890ef": [["count", "plural", { "other": ["스레드 ", ["shown"], "개"] }]],
+  "47cd1f3aafc890ef": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["스레드 ", ["shown"], "개"]
+      }
+    ]
+  ],
   "5ca008b1629ffacb": ["풀 리퀘스트: ", ["count"]],
   "3e9a8eef15d24479": "그룹의 스레드를 표시합니다.",
   "5de57696f3ecc2e5": "그룹의 스레드를 숨깁니다.",
@@ -13402,8 +13455,24 @@
   "025dcc42eb22e58a": "마지막 메시지에서 스레드 열기",
   "3b2d9ef9d4799c03": "스레드 열기",
   "a4b4399b75cd2179": "끝으로 이동하는 대신 마지막으로 보낸 메시지를 맨 위에, 답변을 그 아래에 표시합니다.",
-  "d181b3bad4079daa": [["count", "plural", { "other": ["T3 피드백 ", ["count"], "건을 작성함"] }]],
-  "e7c9da1231bedb7a": [["count", "plural", { "other": ["T3 피드백 ", ["count"], "건 작성 시도"] }]],
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 피드백 ", ["count"], "건을 작성함"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 피드백 ", ["count"], "건 작성 시도"]
+      }
+    ]
+  ],
   "99d5c1ebf7b55fa5": [
     [
       "status",
@@ -13418,8 +13487,24 @@
       }
     ]
   ],
-  "7691b8f075264bbf": [["count", "plural", { "other": ["T3 도구 ", ["count"], "회 검색함"] }]],
-  "8da6d26f2524bdc3": [["count", "plural", { "other": ["T3 도구 검색 ", ["count"], "회 시도"] }]],
+  "7691b8f075264bbf": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 도구 ", ["count"], "회 검색함"]
+      }
+    ]
+  ],
+  "8da6d26f2524bdc3": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 도구 검색 ", ["count"], "회 시도"]
+      }
+    ]
+  ],
   "0bbbf11cb77ddc50": [
     [
       "status",

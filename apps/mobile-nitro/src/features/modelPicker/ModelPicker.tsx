@@ -1,3 +1,5 @@
+import { isAgentLendInstanceId } from "@t3tools/contracts";
+import { AgentLendPicker } from "../agentLend/AgentLend.tsx";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { rankModelPickerSearch } from "@t3tools/client-runtime/model-search";
 import { isReasoningSelect } from "@t3tools/client-runtime/model-traits";
@@ -87,6 +89,7 @@ export type DraftModelPickerTarget = {
   readonly projectId: ProjectId | null;
   readonly selection: ModelSelection | null;
   readonly runtimeMode: RuntimeMode;
+  readonly enableAgentLend?: boolean;
   readonly onSelectModel: (selection: ModelSelection) => void;
   readonly onUpdateRuntimeMode: (runtimeMode: RuntimeMode) => void;
 };
@@ -243,7 +246,7 @@ function RailItemView(props: RailRowMap["rail"]) {
       >
         {props.driver === null ? (
           <Icon
-            name="star.fill"
+            name={props.id === "agentLend" ? "person.2.fill" : "star.fill"}
             size={20}
             color={props.selected ? theme.foreground : theme.secondary}
           />
@@ -654,21 +657,29 @@ function ModelPickerContent() {
     ),
   );
   const groups = groupByProvider(options);
+  const agentLendEnabled = isDraftTarget(target)
+    ? target.enableAgentLend === true
+    : target !== null;
   const validRailChoice =
     railChoice !== null &&
-    (railChoice === "favorites" || groups.some((group) => group.providerKey === railChoice))
+    ((agentLendEnabled && railChoice === "agentLend") ||
+      railChoice === "favorites" ||
+      groups.some((group) => group.providerKey === railChoice))
       ? railChoice
       : null;
   const rail: Rail =
     validRailChoice ??
-    (favoriteKeys.size > 0
-      ? "favorites"
-      : (current?.providerKey ?? groups[0]?.providerKey ?? "favorites"));
+    (agentLendEnabled && selection && isAgentLendInstanceId(selection.instanceId)
+      ? "agentLend"
+      : favoriteKeys.size > 0
+        ? "favorites"
+        : (current?.providerKey ?? groups[0]?.providerKey ?? "favorites"));
   const searching = query.trim().length > 0;
   const inRail = options.filter(
     (option) =>
-      searching ||
-      (rail === "favorites" ? favoriteKeys.has(option.key) : option.providerKey === rail),
+      !isAgentLendInstanceId(option.providerKey) &&
+      (searching ||
+        (rail === "favorites" ? favoriteKeys.has(option.key) : option.providerKey === rail)),
   );
   // As on web, a provider lists its older models last, behind "Show more"; a favorite is never
   // older, the selected model always shows, and search and Favorites stay flat.
@@ -835,6 +846,15 @@ function ModelPickerContent() {
       key: "favorites",
       data: { id: "favorites" as Rail, driver: null, selected: rail === "favorites" },
     },
+    ...(agentLendEnabled
+      ? [
+          {
+            type: "rail" as const,
+            key: "agentLend",
+            data: { id: "agentLend", driver: null, selected: rail === "agentLend" },
+          },
+        ]
+      : []),
     ...groups.map((group) => ({
       type: "rail" as const,
       key: `provider:${group.providerKey}`,
@@ -966,44 +986,61 @@ function ModelPickerContent() {
             style={{ background: dividerColor }}
           />
           {/* The models scroll in their own list; the options sit under it, outside any scroll view. */}
-          <View layout={{ flex: 1 }}>
-            <View layout={{ flex: 1 }}>
-              <List
-                dataSource={mainDataSource}
-                renderers={mainRenderers}
-                estimatedItemSize={50}
-                contentPadding={{
-                  top: 6,
-                  bottom: pinsOptions ? OPTIONS_FADE : 16,
-                  left: 0,
-                  right: 0,
+          {agentLendEnabled && rail === "agentLend" && !searching && target ? (
+            <View layout={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom }}>
+              <AgentLendPicker
+                environmentId={target.environmentId}
+                options={options}
+                onSelect={(next) => {
+                  if (appAtomRegistry.get(targetAtom) !== target) return;
+                  if (isDraftTarget(target)) {
+                    appAtomRegistry.set(targetAtom, { ...target, selection: next });
+                    target.onSelectModel(next);
+                  } else selectThreadModel(target, next);
+                  uikit().dismissSheet();
                 }}
-                layout={{ flex: 1 }}
               />
-              {pinsOptions ? (
-                <View
-                  isUserInteractionEnabled={false}
-                  layout={{
-                    position: "absolute",
+            </View>
+          ) : (
+            <View layout={{ flex: 1 }}>
+              <View layout={{ flex: 1 }}>
+                <List
+                  dataSource={mainDataSource}
+                  renderers={mainRenderers}
+                  estimatedItemSize={50}
+                  contentPadding={{
+                    top: 6,
+                    bottom: pinsOptions ? OPTIONS_FADE : 16,
                     left: 0,
                     right: 0,
-                    bottom: 0,
-                    height: OPTIONS_FADE,
                   }}
-                  style={{
-                    background: {
-                      type: "linear-gradient",
-                      colors: [theme.screenClear, theme.screen],
-                      ...fadeIn,
-                    },
-                  }}
+                  layout={{ flex: 1 }}
                 />
+                {pinsOptions ? (
+                  <View
+                    isUserInteractionEnabled={false}
+                    layout={{
+                      position: "absolute",
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: OPTIONS_FADE,
+                    }}
+                    style={{
+                      background: {
+                        type: "linear-gradient",
+                        colors: [theme.screenClear, theme.screen],
+                        ...fadeIn,
+                      },
+                    }}
+                  />
+                ) : null}
+              </View>
+              {pinsOptions ? (
+                <OptionsCardView state={optionsState} bottomInset={insets.bottom} />
               ) : null}
             </View>
-            {pinsOptions ? (
-              <OptionsCardView state={optionsState} bottomInset={insets.bottom} />
-            ) : null}
-          </View>
+          )}
           {insets.top > 0 ? (
             <View
               isUserInteractionEnabled={false}

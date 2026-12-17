@@ -7836,7 +7836,15 @@
       "plural",
       {
         "other": [
-          ["term", "select", { "cr": "변경 요청", "mr": "병합 요청", "other": "풀 리퀘스트" }],
+          [
+            "term",
+            "select",
+            {
+              "cr": "변경 요청",
+              "mr": "병합 요청",
+              "other": "풀 리퀘스트"
+            }
+          ],
           " ",
           ["count"],
           "개"
@@ -8628,6 +8636,17 @@
   "516ba3b741c07f77": "잘못된 터미널 실행 입력",
   "49413c094f376c9d": "이 환경에서 사용량을 보고할 수 없습니다.",
   "78a3c5c5e2ef4710": "이 연결로는 스레드나 프로젝트를 변경할 수 없습니다.",
+  "712ed6d7a6c63d7e": [["pct"], "% of 5h"],
+  "f972711960a02e5d": [["pct"], "% of weekly"],
+  "15958c43658a0b32": ["up to $", ["usd"]],
+  "edcb6f116362e399": ["up to ", ["tokens"], " tokens"],
+  "9414b13f48390b69": ["for ", ["time"]],
+  "d822d01d0546326a": ["Expires in ", ["time"]],
+  "6c5e77c2f9c73bfe": ["Lease request from ", ["peer"]],
+  "e545efc69c0cfb40": [["peer"], " wants to borrow ", ["agent"], ". Open T3 Code to answer."],
+  "3abe7af411ec29ed": "Could not approve the lease",
+  "1266de25523a4177": "Could not deny the lease",
+  "677e568690cae72c": ["1 of ", ["count"]],
   "6299380f954608f7": "이 환경에 연결할 수 없습니다. 다시 시도하세요.",
   "697606d455431465": "이 로그인 링크가 불완전합니다",
   "f3232d0fa98c4014": "이 페이지를 닫고 에이전트에서 로그인을 다시 시작하세요.",
@@ -9558,6 +9577,7 @@
   "fb5da2e7b41533ea": [["provider"], " 설정"],
   "b89a621d9a9fe022": "제공자 설정 열기",
   "d410bd202b803e05": "즐겨찾기",
+  "1e76c203c85af481": "Agent-Lend",
   "d7ed4bbe19b84933": ["모델: ", ["name"]],
   "2ca3de6595dfc9f1": [
     "이 스레드에서는 ",
@@ -9589,12 +9609,48 @@
   "81665d075454d4f3": [["label"], ": 제한됨."],
   "c4c0a9a5a182aa6b": [["label"], ": 준비되지 않음."],
   "c77fb2068a5a56ec": "제공자",
+  "6ad68cf691c47c71": "Agent-Lend, lease active",
   "3b205a1c17c06fbd": "즐겨찾기",
   "d567966a45ff32be": "서브에이전트 작업",
   "4740c38b2edd194d": "읽기 전용입니다. 이 서브에이전트는 메시지를 받을 수 없습니다.",
   "5a0125dd9241cdec": "불러오는 중…",
   "292cccd1075abd6e": "제공자에 이 호출이 시작한 서브에이전트 기록이 없습니다.",
   "893bb44a7b9c9094": "새로 고침",
+  "5ee7f0a985fa0dcc": "No diagnostics reported.",
+  "857d90d7d423d952": "OK",
+  "ec2f17b9e691b598": "Warn",
+  "43a7c1eb79af8893": "Fail",
+  "3ea5414f76582cac": [
+    "Fix: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "29fa46cd4bf204fb": [
+    "Seen ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "68755b9aa9aef425": [
+    "Seen ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "3406e848e6b7631a": "Lending",
+  "fdfa10cac33a1272": "Borrowing",
+  "ca857b8ef7a1f831": "Auto-approve",
+  "11b484786eb15bbf": "Revoked",
+  "f25f3f5a415febbe": "Nickname",
   "9c1ae7fa9c9b2d0d": "이전 단계는 표시되지 않습니다.",
   "19074843c7d134dc": "아직 기록이 없습니다.",
   "fa0f26ad5ff3153c": "열기",
@@ -9919,6 +9975,48 @@
   "6db1a671fe0d556c": "머신 부하",
   "a249c54a2e2de3b4": "CPU",
   "15166c1be00d83be": "사용할 수 없음",
+  "1cbe06c20e1c9df9": ["Request ", ["agent"], " from ", ["friend"]],
+  "1e0581a0df62b778": ["Request ", ["model"], " from ", ["friend"]],
+  "32738deb3c249014": ["5h ", ["used"], "%"],
+  "0683c7f8264bd12f": "Loading Agent-Lend...",
+  "d2a82adc040a5a11": "No friends paired yet",
+  "3615e276aecee219": "Borrow a friend's agent",
+  "fb123a396ae1521a": "Pair with a friend to borrow their Claude, Codex or OpenCode quota.",
+  "08c4756cdbc2534b": "Install Agent-Lend to borrow coding-agent quota from friends you trust.",
+  "8272fba322484928": "Set up Agent-Lend in Settings",
+  "a26c8061e272e8b7": "Active leases",
+  "3a96bf5cce10f873": "Friends",
+  "e082466cc5345dcf": "No matches",
+  "5fc05633bf2b4cf2": "No friends are lending right now.",
+  "9183a96429e5119d": "Manage peers & lending in Settings →",
+  "b1837a9ac3548fb4": "Paused",
+  "17b0b3f88d5f3111": "Waiting",
+  "ce96fc01807cae19": "Online",
+  "71adc93e24141120": "Checking...",
+  "32ea449f01986dff": "Offline",
+  "6a04b4ca413d5ff1": "Usage hidden by the lender.",
+  "72e9658f41c00064": "Weekly",
+  "7758539222cb376c": "Awaiting fresh usage",
+  "3a979bf513d6aa49": "Pay-per-use (USD)",
+  "24519f21f66b2656": "No usage data",
+  "a316c6df94b1095d": "Nothing to lend right now.",
+  "54320108856a5ce0": "Reconnect to see their agents.",
+  "8c7e3921fcd2caba": "The request could not be sent.",
+  "58e142ea6e83d8ca": [["friend"], " declined the request"],
+  "72492829c1889821": [["friend"], " did not answer in time"],
+  "4f69c3a768e06c14": "The request failed",
+  "b52df80404874621": ["5h ", ["used"], "% used"],
+  "bdea44cd63af4a02": ["Weekly ", ["used"], "% used"],
+  "3d2cbbe09d902d70": ["Keeps ", ["reserve"], "% of 5h in reserve"],
+  "29d2389a91843453": ["Up to ", ["headroom"], "% of 5h available"],
+  "763d018a470a7025": "Token cap",
+  "164a1c54ff9bb69a": "5-hour cap",
+  "988674b69f6de851": "Custom 5-hour cap (%)",
+  "82a0a7c28eb8d2ab": "Weekly cap",
+  "c2276dc0c178b297": "Custom weekly cap (%)",
+  "bd5324bc98d86ec6": "Budget",
+  "c7bd9ba3ef489b55": "Custom budget (USD)",
+  "42496b08b29e45a9": "Lender's default",
   "9086c514bf648d6b": ["CPU ", ["count"], "개"],
   "84abaaf04253aea5": "작업이 여유 CPU나 디스크를 기다리고 있어 에이전트가 느리게 실행됩니다.",
   "74e11fa4858279e7": "메모리",
@@ -10482,6 +10580,49 @@
   "b29e1856c4aab31f": "이 머신",
   "275a97b4af3c6482": "터미널용 명령 복사",
   "e7588632064e0364": "복사됨",
+  "79df9df2b2b04211": "Copy invite",
+  "4b66fb270bf6fba7": "This invite has expired. Close and create a new one.",
+  "cfe33a1339881ed3": [
+    "Expires in ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "748ebb49d0f66db8": "Join friend",
+  "f2bd193e8413b789": "Join a friend",
+  "3a90c8e1e2874b50": "Paste the invite your friend created in their Agent-Lend settings.",
+  "b95f4196cd74e4c2": "Invite",
+  "7a32d05815bf014a": "Nickname (optional)",
+  "c8a8ca9731495a25": "Join",
+  "d316ce33bbc1bc6d": ["Auto-approve ", ["peer"]],
+  "796beb4678c86ce0": "The auto-approve rule was not saved.",
+  "b9970e7d9c9d9ef8": "Could not save auto-approve",
+  "4e5c06bbdfc60724": ["Auto-approve saved for ", ["peer"]],
+  "de3cf7276ac228e3": ["Auto-approve requests from ", ["peer"]],
+  "c5feb852d0a62cde": "Max hours",
+  "cc84de5aae856d4e": "No limit",
+  "4e156f7540e9f689": "Max USD",
+  "2543818f91385943": "Max 5-hour %",
+  "61642516e502fb19": "Max weekly %",
+  "e1a50925dbea002e": ["Allow ", ["agent"]],
+  "a34bf27b06cc4f58": "Requests inside these limits start without asking you. Leave a limit blank for no limit; anything bigger still waits for your approval.",
+  "5f3a42bd413d2532": "Approve matching requests automatically",
+  "e54af9b15c4f86fd": "Enter a number, or leave the field blank. Percentages go from 0 to 100.",
+  "ab7bbc10f130edbf": "Allowed agents (none selected allows every agent)",
+  "5ce013b1f741512c": ["Keeps ", ["pct"], "% of 5h in reserve"],
+  "19d1e6201400b3a9": "Start a new thread to switch to this agent.",
+  "ba9658f25dbcdf11": "Search friends, agents, models...",
+  "3ceb7e6a26b3c3bb": "Search Agent-Lend",
+  "f9bb8d164411ea53": "Refresh friends",
+  "d4c468de19fc4bb8": "Active borrowed leases",
+  "7a4fbd96709cecaf": "Paired friends",
+  "bebce1b489dc90e1": [["duration"], " left"],
+  "3062cfb93bbdd93f": [["agent"], " from ", ["friend"]],
+  "56145ca472cec7f5": ["Release lease from ", ["friend"]],
+  "1a5769b7a8694181": [["used"], "% of 5h used"],
+  "f02ea9fb14df8f33": [["used"], "% of weekly used"],
+  "04b2b1f47923c569": "Not available in proxy mode",
   "b5d49146d29126c6": [
     "또는 실행: ",
     {
@@ -10506,6 +10647,7 @@
   "a6fa2e924e9b2ab2": "초기화 시 재개",
   "f10b3c4292c41962": "지금 깨우기",
   "ed41217140d59b44": "초기화될 때까지 다시 알림",
+  "97bbd3fa612712d3": "Borrow from friend",
   "114274f13a0c0d40": "이 컨텍스트는 더 이상 사용할 수 없습니다.",
   "d709f5b9ca38b7d9": "보내는 중…",
   "2209c5cc5fccb393": ["동영상 첨부 파일, ", ["label"], ", ", ["size"]],
@@ -11480,6 +11622,15 @@
   "31ad731a32e4dfe4": [["tool"], ": 설치되지 않음. 세부 정보 표시"],
   "95dc8e41958f66ae": [["tool"], ": 버전 알 수 없음. 세부 정보 표시"],
   "0ff2465b58b32b0c": "설치되지 않음",
+  "4872c79862745cb4": "Installed · Not set up",
+  "e8a381bd4a607afb": "Lending",
+  "adb965fa29e99437": ["Borrowing ", ["count"]],
+  "49dee0832c4e0b58": "1 peer",
+  "660bef27f50e7cf8": [["count"], " peers"],
+  "972a93b134c2a49a": "Daemon stopped",
+  "f8f38e09f7200705": "Select Agent-Lend",
+  "ebab33e6ba8caf47": "Agent-Lend did not finish the request.",
+  "a1dae8d14ca40dc1": "Refresh Agent-Lend status",
   "43958d41c4759e96": "버전 알 수 없음",
   "75fbeae8ec601c58": "버전 정보 없음",
   "43fcfd1dcb02d09d": "버전",
@@ -11492,6 +11643,28 @@
   "a7f7db481296601d": "설치됨",
   "010a240f0d18e933": "버전을 아직 확인하지 않았습니다.",
   "ba30007427030d21": "없음",
+  "8bbcf9871050ec1c": "Maximum lease hours",
+  "e41293a14b859cb6": "The longest lease a friend can get. Blank for no maximum.",
+  "df4b76876620799f": "Approval timeout",
+  "fb8931dbb4395226": "Seconds a request waits for your answer before it is denied.",
+  "60b77f21f5206134": "Approval timeout in seconds",
+  "f99febb7a3ee8314": "OpenCode USD providers",
+  "3c48b05a408b2af2": "Providers a friend's OpenCode lease may bill in dollars against your keys.",
+  "13d9dfd73637cf2f": ["Allow ", ["provider"]],
+  "f5ec74464cf99115": "Lend OpenCode Go",
+  "2070548616affd4f": "Lets friends use your OpenCode Go subscription. Off until you confirm your balance can't be charged.",
+  "a2888f0c61be5bc6": "Experimental agents",
+  "117d46b1ed8eb55e": "Also lend agents Agent-Lend marks experimental.",
+  "0d8036984db9da86": "Lend experimental agents",
+  "518f2702a842a914": "Allowed models",
+  "9a22ebaf1fd42e7c": "Comma-separated model ids friends may use. Blank allows every model.",
+  "3a6cc2ccead5e6d8": "All models",
+  "4fcc654fdaa7b954": "Agent-Lend",
+  "4173941286702e0b": "Reading Agent-Lend status…",
+  "6ab05d286639293e": "Installing…",
+  "48138236f44862a9": "Install agent-lend",
+  "5a8b2292b7c2c95f": "Initializing…",
+  "be736614bbfb04e0": "Initialize Agent-Lend",
   "4c34950054e6bfaf": "흑백",
   "4616108b82f69568": "적색/녹색(적색맹)",
   "1d1ad81fc523bcc6": "녹색/적색(녹색맹)",
@@ -11562,6 +11735,9 @@
   "f21eb735087bb231": "지우기",
   "d1d5cdab2a13c3de": "허용",
   "224e9839195b63b2": "취소",
+  "b1d7a7ad9157de37": "Lend OpenCode Go?",
+  "58867b5f1499b930": "Before you turn this on, open your OpenCode account and check that Use balance is off and your paid budget is $0. Otherwise a friend's lease could charge your card.",
+  "8595418ac4789379": "I checked, lend OpenCode Go",
   "8bea51fa3b1f895e": "재설정",
   "9ee41ab9bd4f0d86": "이벤트 로그",
   "ea2c2eef08b6ce84": "아직 이벤트가 없습니다.",
@@ -12253,6 +12429,36 @@
   "1b458234866646f0": "코드",
   "dc6557ee6c13281b": [["time"], "에 만료 · 1회용"],
   "a25aa3b0fd78e5ae": [["label"], " 복사"],
+  "4da98fbf903cb08c": "Could not start the daemon",
+  "c2e8f023313729d2": "Could not stop the daemon",
+  "5dfb3403d59dc3f4": "Could not restart the daemon",
+  "d61b104d9579164f": "Could not turn on start at login",
+  "363dd236a10d9250": "Could not turn off start at login",
+  "faaa96e1f35fc07e": "Daemon",
+  "d5c12b7d4e3a3f1f": "Friends can reach this machine while the daemon runs.",
+  "8bc86e79a703174c": "Start the daemon so friends can borrow from you and leases keep working.",
+  "b386f99b7c5bd008": "Start automatically at login",
+  "3c7a1159f9bee24f": "Installs the daemon as a login service so lending survives restarts.",
+  "12cb9049a13b0604": "Start Agent-Lend automatically at login",
+  "3b95117168d06a7a": "Listen address",
+  "c93254e05ce99f39": "listen address",
+  "cfc63299493153b4": "SPKI pin",
+  "f3c2c6d6e6b3db8f": "Friends pin this key when they pair, so nobody can pose as this machine.",
+  "444ca43256df9dcc": "Toggle diagnostics",
+  "9e78a454b80069c0": "1 issue",
+  "9eae418c862e4f2c": [["count"], " issues"],
+  "7ffeff3c8e9152ef": "Could not answer the request",
+  "4600ac65f157012b": "Requests waiting for you",
+  "123cfe2438946a05": [["peer"], " wants to borrow ", ["agent"]],
+  "62af1225a96e9dad": "Friends",
+  "7d2dd15f2dcdcee9": "No friends paired yet",
+  "de592835aa3abcc5": "Create an invite and send it to a friend, or paste one a friend sent you.",
+  "f690933b59016245": ["Removed ", ["peer"]],
+  "b83b5b48be1fde5c": ["Could not remove ", ["peer"]],
+  "1fdb5d334625025c": ["Remove ", ["peer"], "?"],
+  "d0dc9743595c7b5d": "5-hour",
+  "b3f11f03195b5d6b": "Weekly",
+  "e20c080e1e45a3f1": "Spend",
   "af036929f69c9eca": ["연결됨: ", ["environments"]],
   "9ec433045537acfc": "다시 확인",
   "88f60e3d23ebcdd8": "T3 Connect 확인 중…",
@@ -12457,6 +12663,14 @@
   "1f0fe4c400e5f57d": ["켜기: ", ["agent"]],
   "d2c60c72dce56502": "로그인",
   "c3d8d2c3bec5635f": "설정",
+  "7df267f65271be48": "Install agent-lend",
+  "c1cd1fa60292a92b": "Agent-Lend lets paired friends borrow an idle coding-agent subscription, and lets you borrow theirs, with limits you control. Install the agent-lend CLI on this machine to start; no terminal needed.",
+  "bbf30d8dfe7e782a": "agent-lend installed",
+  "fee2415eeddf1458": "Could not install agent-lend",
+  "f65292edaa9d3b42": "Initialize Agent-Lend",
+  "2924a0379963ce78": "Create this machine's identity and lending settings. You can change every limit afterwards.",
+  "5bf17179cb5f0ca7": "Agent-Lend is ready",
+  "9486be0e7ec341d2": "Could not initialize Agent-Lend",
   "5efc72c86adec3f5": "이 연결로는 터미널을 제어할 수 없습니다.",
   "441292fac46ad155": "이 연결로는 에이전트를 관리할 수 없습니다.",
   "ee4d104c54e60bd3": "에이전트",
@@ -12876,9 +13090,15 @@
   "3e42814d5a07cf27": "연결",
   "2fa87a620c5db1e0": "풀 리퀘스트 연결",
   "d623762e04508b76": [
-    { "i": 1, "v": "v" },
+    {
+      "i": 1,
+      "v": "v"
+    },
     " 님이 ",
-    { "i": 2, "v": "v" },
+    {
+      "i": 2,
+      "v": "v"
+    },
     "(으)로 병합하려고 합니다"
   ],
   "0c29d9cc83d6b7a4": "관리자 액세스를 저장할 수 없습니다",
@@ -13285,6 +13505,23 @@
   "d5c847f276c0b2f0": [["label"], ": 요구 사항이 충족되면 호스트가 자동으로 병합합니다"],
   "4e4c2216dece760d": "켜는 중...",
   "5bfd2fec5d870931": "승인하는 중...",
+  "a20dc34c21c94773": "Approve Lease",
+  "cc56385c4822c684": "Expired",
+  "b44b139f220df26f": [
+    "Lease request from ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "e2322f392dbc5ad2": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " wants to borrow an agent subscription on this machine. Approve only if you expect this request."
+  ],
+  "d460b628130fc074": "Denying...",
   "b581e95321046024": "승인할까요?",
   "4126e9ffcc03ecca": "워크플로 실행 승인",
   "249c643b02ef3ea5": [
@@ -14420,7 +14657,14 @@
   "90084d8fffa782d8": "내가 연결함",
   "d7ed527e069220cf": "이 스레드에서 생성됨",
   "8f6d43742110dd63": "에이전트가 연결함",
-  "a3d03da7c8b9912e": [{ "i": 1, "v": "v" }, " ", "연결됨"],
+  "a3d03da7c8b9912e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    "연결됨"
+  ],
   "3b86a20ad2f01d95": "스택에서 발견됨",
   "edd5611a96a67013": "무시됨",
   "3d6039f3e56f6448": "호스트 상태 대기 중",
@@ -14452,8 +14696,24 @@
   "4b45e056cfaefaf6": "스레드에서 제외",
   "5f029a6440de2840": "연결된 항목을 사용할 수 없음",
   "f4c3f09d10b451b3": "스레드의 환경을 사용할 수 없습니다.",
-  "d2645d42c8609ac7": [["count", "plural", { "other": [["count"], "개 연결됨"] }]],
-  "5b244ccb8a5d771e": [["count", "plural", { "other": [["count"], "개 열림"] }]],
+  "d2645d42c8609ac7": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "개 연결됨"]
+      }
+    ]
+  ],
+  "5b244ccb8a5d771e": [
+    [
+      "count",
+      "plural",
+      {
+        "other": [["count"], "개 열림"]
+      }
+    ]
+  ],
   "106c1bf3308a8c33": "지켜보는 중: 검사가 끝나거나, 누군가 댓글을 달거나, 브랜치가 충돌하면 에이전트가 깨어납니다",
   "15a560968264b0ed": "열기",
   "a4e0e1e0bad3dcd8": "연결된 풀 리퀘스트 없음",
@@ -15097,7 +15357,15 @@
   "e05df18a60c4310e": "공유 정책",
   "1a242d5421628927": "구독한 간격이 도래한 후 백그라운드 작업 실행 여부를 제어합니다.",
   "77fdf9a4e5c0285d": "백그라운드에서 원격 브랜치 상태를 새로 고칩니다.",
-  "f611fca39aa67e8f": [["count", "plural", { "other": "초" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "other": "초"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "제공자 상태 확인 간격",
   "bae66b38e31db722": "제공자 사용 가능 여부, 버전, 인증 상태를 새로 고칩니다. 모델 카탈로그 업데이트는 제공자 업데이트 확인을 따릅니다.",
   "4105164e21ea3baf": "호스트 전원 모니터",
@@ -15401,6 +15669,7 @@
   ],
   "d7acad5dde4c1d1b": "API 키를 확인하는 중…",
   "8257030da7a4ad4e": "모델",
+  "ac4efeadf5233e9e": "Request",
   "e3202f9db28aaf1c": [
     {
       "i": 1,
@@ -15512,6 +15781,33 @@
     ". 눈앞의 기기에 이 코드가 표시되는 경우에만 승인하세요."
   ],
   "7c5eb60743d53f71": "거부",
+  "4e9ad93dee8daa14": [["used"], " / ", ["cap"], " 5h"],
+  "c37c884be914ca89": [["used"], " / ", ["cap"], " weekly"],
+  "91f980d6c151176a": [["used"], " / ", ["cap"], " tokens"],
+  "09baa67957d077f2": "Paused by the lender",
+  "7783246c7e690305": ["resets in ", ["time"]],
+  "80c37a942e5eade0": [["time"], " left"],
+  "bff37a0e4f3881db": "Expiring now",
+  "abaac26b7ba1f24b": "Lease is active",
+  "626c1076558f2be1": "Could not release the lease",
+  "5fb6cb8fa5216537": "Borrowed session ended",
+  "1d4c41f516aa401c": "Switch back to your own provider or borrow a new lease to continue this thread.",
+  "fcdfb150f855b6b2": ["Paused · ", ["peer"], "'s ", ["agent"]],
+  "3fc29a7c67f34547": ["Borrowing ", ["agent"], " from ", ["peer"]],
+  "dbb1bb943604da08": "Releasing...",
+  "bd88c7183bd05586": "Release",
+  "02e7e8fdf607fe39": "Switch to my provider",
+  "86fc52f7a11f63a8": "Borrow again",
+  "27efd467680f9e8b": "The invite could not be created.",
+  "50f0f4864a97ecf6": "Invite",
+  "7c84471df4582dda": "Could not copy the invite",
+  "b3de9dc9dea5df3f": "Paired with your friend",
+  "2ba32488b41e68a9": "The invite was not accepted.",
+  "04bcbd3514e5d9a6": "What to call this friend",
+  "3759cf4c766bde53": "Create invite",
+  "499c460a4e8971d3": "Invite a friend",
+  "d0186a1f4d8635fd": "Send this invite to one friend. They paste it under Join friend in their own Agent-Lend settings. It works once and is not saved anywhere.",
+  "2f8bdff6fd15d376": "Creating invite…",
   "4fc92c62a4361578": [
     {
       "i": 1,
@@ -15904,6 +16200,45 @@
   "c4cff8f4d61cd9fd": "스팬",
   "b2174f1ce1985736": "원인",
   "3b5b767e7f5cb670": "기간",
+  "c63f41ef195514d8": "Custom duration (hours)",
+  "0cc3a714a03a8022": [
+    "Borrow ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " from ",
+    {
+      "i": 2,
+      "v": "v"
+    }
+  ],
+  "844ce3317d282e48": "Runs on their subscription through Agent-Lend's proxy. They see and approve the cap first.",
+  "7827040d2b9b6c70": "Billed to their API account up to the budget you set. They approve it first.",
+  "d4e57617f3874038": [
+    "Waiting for ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " to approve..."
+  ],
+  "1f9d6657328ba916": "Cap by tokens instead of %",
+  "6176fa66f0cf2104": "Token cap",
+  "2e428c2afe3c2e3f": "5-hour cap",
+  "1b3632f0808446e5": "None",
+  "c15c4973d055f0d6": "Custom",
+  "3ea84279cd9d0956": [
+    "More than ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " has left before their reserve; they may approve less."
+  ],
+  "57de1d9f5b45ffaf": "Weekly cap",
+  "2f52043a4dae9687": "None",
+  "1afc8aaa7cc4022c": "Budget",
   "1be55b1db636492b": "종료",
   "f8d774cd63910456": "실패 불러오는 중...",
   "e16e6c3287976323": "실패한 스팬이 없습니다.",
@@ -16845,6 +17180,9 @@
   "69ec1271f1d3fabd": "녹음 재생",
   "ff2669e4562b9ec4": "녹음 재생 위치",
   "0be6b2546df12f66": "중지",
+  "7a4e5e17bc86fd03": "Start",
+  "d72ac661f6794474": "Diagnostics (Doctor)",
+  "1068a30ae7eb0d1c": "All checks pass",
   "7dbd7e8943e8931f": "마이크 여는 중…",
   "efa31f38b611e912": "이 녹음을 재생할 수 없습니다. 다시 녹음해 보세요.",
   "5e863511e8af63b1": "iPhone 및 iPad",
@@ -17003,6 +17341,36 @@
   "6d08f0285e2bbf34": "폴더 추가",
   "b7820a37d8ff1918": "이 폴더 안의 저장소는 그곳에 생기는 즉시 프로젝트에 포함됩니다. 다른 위치의 저장소를 가져오려면 폴더를 추가하세요.",
   "111a44209dc6e701": "제거",
+  "fcbcedf9ba82252d": "Device nickname",
+  "523d4337411920dd": [
+    "Shown above ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " across the model picker, leases and notifications on this device."
+  ],
+  "4f113bb0bc732b3d": "Clear",
+  "df06839f2b6f377c": "This unpairs the friend and ends any lease between you. To pair again, one of you creates a new invite.",
+  "af409205fd01dd47": [
+    "Ends in ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "e3f44fcd68104395": "Ended",
+  "2543655df54b5176": "Active",
+  "6e1cf7870eb5af9c": "Paused",
+  "9c65d76ca030950f": "Waiting for approval",
+  "5fa281c639117f55": "Starting",
+  "6b67d75d1ab8e512": [
+    "To ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "daafb41c2b3c066f": "작업 영역 파일에 있음",
   "2c5c798252f91fdc": "추가",
   "7e4d1ce9725c2327": "이 프로젝트의 컴퓨터 어디에 있든 저장소나 폴더를 추적합니다.",
@@ -17202,6 +17570,14 @@
   "6b841ed86e53896b": "드라이버",
   "2ae162803828606a": "상태",
   "c2beebce85252a36": "표시 이름",
+  "d5e078bdec27bef6": "What friends see in their model picker.",
+  "81257e5220a405af": "Share live usage with paired friends",
+  "5bde2727bd9f8589": "When on, paired friends see your 5-hour and weekly usage percentages and reset countdowns in their model picker, so they know how much is left before they ask.",
+  "f9da4932e003c18e": "5-hour safety reserve",
+  "8edddc3ededb6479": "The share of your own 5-hour quota friends can never use (1–99%).",
+  "06206a26c3635d4b": "Safety reserve percent",
+  "3f255cee53ffceab": "Default lease hours",
+  "edd906b3ac49e6c9": "How long a lease runs when the friend doesn't ask for a length. Blank for no default.",
   "502e1de56ce98af5": "인스턴스 레이블",
   "9cd256a649ccf009": "사용량 접근",
   "8b47a54db7cec7b7": [["provider"], " 사용량 접근"],
@@ -17676,6 +18052,10 @@
   "579a261154e2db62": "MCP URL 복사",
   "4a1e6124e121d54f": "추적 ID 복사",
   "ffd3cdd328e21c9d": "복사",
+  "204167c06dc9fb6e": "Status",
+  "622a159ad0eabdcb": "Running",
+  "7cda14a9e8aaefb0": "Stopped",
+  "bd90fd96c98e9c6f": "Restart",
   "8693499e957364d1": "터널 더 받기",
   "903d91cbbe864b52": "저장된 원격 환경 없음",
   "b7ea7dfbb8ca647c": "일",
@@ -20254,6 +20634,13 @@
   "7d8c4fc69eb08bd8": "에이전트 CLI Codex Claude Cursor Grok fx Kiro OpenCode Antigravity Google 로그인 로그아웃 설치 구독 인스턴스 인증 API 키 모델 구성 바이너리 경로 구성 디렉터리 codex_home 섀도 홈 엔드포인트 인수 환경 변수 표시 이름 강조 색상 사용자 지정 즐겨찾기 숨김 자동 압축 네이티브 세션 가져오기 재개",
   "c7d523a8080278d1": "사용량 제공자",
   "5adabd515ad931c3": "사용량 소스 CLIProxyAPI CLI 프록시 허브 할당량 구독 한도 관리 키 추가 제거",
+  "54d6214e77b737af": "agent-lend",
+  "e5b00177f3c7b988": "lend",
+  "9ebcae798c3479dc": "borrow",
+  "a703aa9d639e9153": "peer",
+  "2a18820ca46e755a": "quota",
+  "5b83c3ec9a9f5af0": "share",
+  "14c8bf1dc1181488": "friends invite pair lease daemon reserve auto-approve",
   "9064800223f7e641": "텍스트 생성기",
   "4789486105d5b4aa": "모델 API API 키 OpenAI OpenRouter Anthropic Ollama LM Studio 사용자 지정 엔드포인트 기본 URL 스레드 제목 커밋 메시지",
   "ba742ef27be1950e": "상태 확인 간격",
@@ -21051,6 +21438,19 @@
   "d57eef71f53204b9": "비용",
   "794c799ae95f95cd": "가격 없음",
   "f22f04439026c7a9": "토큰",
+  "0b7c849c1cb2b610": "Lent out",
+  "7aa3287d2a4f8f71": "Nothing lent right now",
+  "f84d3c37bc4dc440": "Leases friends borrow from you show up here with their live usage.",
+  "518ab78aad46a579": "Lease revoked",
+  "d552bc5c74bd59b0": "Could not revoke the lease",
+  "cdd4a98472e673b7": "Borrowed",
+  "49ce2a15edbaa351": "Nothing borrowed right now",
+  "3569bebc37677559": "Pick a friend's model in the model picker to borrow it.",
+  "8e6d5e92b34fc501": "Lease released",
+  "28dbef136fb0bae0": "Could not update lending settings",
+  "10acf90cd15fd2ab": "Lending policy",
+  "e2b144130af49172": "Lend to paired friends",
+  "efe47b3a0cccb2e0": "When off, friends can't start new leases from this machine.",
   "ccc3d1ee721610e0": "100만 토큰당",
   "d2ab31a194e6bdba": "캐시 적중",
   "b8edb943bfbbf168": ["비용의 ", ["share"]],
@@ -22330,8 +22730,24 @@
   "f98a3eced4876b0c": "취미와 생활",
   "99787fcc8906b220": "이모지",
   "9f218771174cc38d": "모노그램",
-  "d181b3bad4079daa": [["count", "plural", { "other": ["T3 피드백 ", ["count"], "건을 작성함"] }]],
-  "e7c9da1231bedb7a": [["count", "plural", { "other": ["T3 피드백 ", ["count"], "건 작성 시도"] }]],
+  "d181b3bad4079daa": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 피드백 ", ["count"], "건을 작성함"]
+      }
+    ]
+  ],
+  "e7c9da1231bedb7a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 피드백 ", ["count"], "건 작성 시도"]
+      }
+    ]
+  ],
   "99d5c1ebf7b55fa5": [
     [
       "status",
@@ -22346,8 +22762,24 @@
       }
     ]
   ],
-  "7691b8f075264bbf": [["count", "plural", { "other": ["T3 도구 ", ["count"], "회 검색함"] }]],
-  "8da6d26f2524bdc3": [["count", "plural", { "other": ["T3 도구 검색 ", ["count"], "회 시도"] }]],
+  "7691b8f075264bbf": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 도구 ", ["count"], "회 검색함"]
+      }
+    ]
+  ],
+  "8da6d26f2524bdc3": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["T3 도구 검색 ", ["count"], "회 시도"]
+      }
+    ]
+  ],
   "0bbbf11cb77ddc50": [
     [
       "status",
@@ -22421,8 +22853,21 @@
   "a0a40e4f3b7652dd": [["label"], " 항목"],
   "6bfbb7478e35f0f6": "사전",
   "08af79b31299d04c": [
-    { "t": "span", "i": 2, "c": [{ "i": 3, "v": "v" }, "을(를) 통한 "] },
-    { "i": 1, "v": "v" }
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        {
+          "i": 3,
+          "v": "v"
+        },
+        "을(를) 통한 "
+      ]
+    },
+    {
+      "i": 1,
+      "v": "v"
+    }
   ],
   "1d39176684bf17b3": "스킬 지침을 삽입하지 못했습니다. 완전하고 읽을 수 있는 로컬 스킬 파일을 선택하세요.",
   "215ec8bfe5df602c": "스킬 지침을 아직 이 메시지에 삽입하는 중입니다.",

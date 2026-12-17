@@ -873,6 +873,7 @@ function ScheduledTaskEditor(props: {
               projectId: draft.projectId,
               selection: draft.modelSelection,
               runtimeMode: effectiveRuntimeMode,
+              enableAgentLend: false,
               onSelectModel: (modelSelection) =>
                 updateDraft((current) => ({
                   ...current,

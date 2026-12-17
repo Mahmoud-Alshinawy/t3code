@@ -16,9 +16,12 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import type * as SqlClient from "effect/sql/SqlClient";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 
+import * as AgentLendEphemeralInstances from "../agentLend/AgentLendEphemeralInstances.ts";
 import * as ManagedProviders from "../policy/managedProviders.ts";
 import * as Settings from "../serverSettings.ts";
 import * as SecretResolver from "../secrets/SecretResolver.ts";
@@ -143,31 +146,53 @@ export const layerSettingsWatcher = (
     Effect.gen(function* () {
       const mutator = yield* ProviderInstanceRegistryMutator.ProviderInstanceRegistryMutator;
       const serverSettings = yield* Settings.ServerSettingsService;
+      // Optional so hosts and tests without agent-lend hydrate from settings alone.
+      const ephemeral = yield* Effect.serviceOption(
+        AgentLendEphemeralInstances.AgentLendEphemeralInstances,
+      );
+      const ephemeralNow = Option.match(ephemeral, {
+        onNone: () => Effect.succeed({} as ProviderInstanceConfigMap),
+        onSome: (instances) => instances.get,
+      });
+      // Settings and lease changes both reconcile; one at a time so the later state wins.
+      const reconcileLock = yield* Semaphore.make(1);
       let secretProviders = initialSettings && vaultConfigs(initialSettings);
-      yield* settingsChanges.pipe(
-        Stream.runForEach(() =>
-          // The subscription predates the seed read, so a queued change can be
-          // older than the seed. A failed current read must leave the registry intact.
-          serverSettings.getSettings.pipe(
-            Effect.flatMap((current) =>
-              Effect.gen(function* () {
-                yield* mutator.reconcile(deriveProviderInstanceConfigMap(current));
-                // Reconcile leaves instances parked on an unreadable secret alone,
-                // and a corrected secret provider is what can make them readable.
-                const next = vaultConfigs(current);
-                if (!NodeUtil.isDeepStrictEqual(secretProviders, next)) {
-                  secretProviders = next;
-                  yield* mutator.reloadSecrets();
-                }
-              }),
-            ),
-            Effect.catchCause((cause) =>
-              Effect.logError("ProviderInstanceRegistry reconcile failed", cause),
-            ),
+      // The subscription predates the seed read, so a queued change can be
+      // older than the seed. A failed current read must leave the registry intact.
+      const reconcileCurrent = reconcileLock.withPermits(1)(
+        serverSettings.getSettings.pipe(
+          Effect.flatMap((current) =>
+            Effect.gen(function* () {
+              yield* mutator.reconcile({
+                ...deriveProviderInstanceConfigMap(current),
+                ...(yield* ephemeralNow),
+              });
+              // Reconcile leaves instances parked on an unreadable secret alone,
+              // and a corrected secret provider is what can make them readable.
+              const next = vaultConfigs(current);
+              if (!NodeUtil.isDeepStrictEqual(secretProviders, next)) {
+                secretProviders = next;
+                yield* mutator.reloadSecrets();
+              }
+            }),
+          ),
+          Effect.catchCause((cause) =>
+            Effect.logError("ProviderInstanceRegistry reconcile failed", cause),
           ),
         ),
+      );
+      yield* settingsChanges.pipe(
+        Stream.runForEach(() => reconcileCurrent),
         Effect.forkScoped,
       );
+      if (Option.isSome(ephemeral)) {
+        // The first value repeats the current map: a lease published before this fiber subscribes
+        // still reconciles.
+        yield* ephemeral.value.changes.pipe(
+          Stream.runForEach(() => reconcileCurrent),
+          Effect.forkScoped,
+        );
+      }
     }),
   );
 

@@ -85,6 +85,7 @@ export function ComposerControlsBar(props: {
   modelOptionsByInstance: ReadonlyMap<ProviderInstanceId, ReadonlyArray<AppModelOption>>;
   terminalOpen: boolean;
   modelPickerOpen: boolean;
+  modelPickerInitialTab?: "agentLend" | null;
   onModelPickerOpenChange: (open: boolean) => void;
   modelPickerIconClassName: string | undefined;
   getModelDisabledReason: ChatComposerProps["getModelDisabledReason"];
@@ -130,6 +131,7 @@ export function ComposerControlsBar(props: {
     modelOptionsByInstance,
     terminalOpen,
     modelPickerOpen,
+    modelPickerInitialTab,
     onModelPickerOpenChange,
     modelPickerIconClassName,
     getModelDisabledReason,
@@ -237,6 +239,7 @@ export function ComposerControlsBar(props: {
       }
       terminalOpen={terminalOpen}
       open={modelPickerOpen}
+      initialTab={modelPickerInitialTab ?? null}
       instanceIndicatorBackground={
         composerControlsCollapsed
           ? "color-mix(in srgb, var(--chat-composer-glass-surface) var(--glass-opacity), transparent)"

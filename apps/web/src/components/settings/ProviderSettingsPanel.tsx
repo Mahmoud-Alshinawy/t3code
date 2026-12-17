@@ -21,6 +21,7 @@ import {
 import {
   defaultInstanceIdForDriver,
   type EnvironmentId,
+  isAgentLendInstanceId,
   type AcpRegistryUrlAuthAction,
   PROVIDER_DISPLAY_NAMES,
   ProviderDriverKind,
@@ -104,6 +105,10 @@ import { useManagedPolicy } from "~/state/managedPolicy";
 import { ExpandableText } from "./ExpandableText";
 import { IntervalSecondsField } from "./IntervalSecondsField";
 import { ProviderInstanceCard } from "./ProviderInstanceCard";
+import {
+  AgentLendProviderListRow,
+  AgentLendSettingsDetail,
+} from "../agentLend/AgentLendSettingsDetail";
 import { useSecretSources } from "./SecretSourceInput";
 import { TextGeneratorsSettings } from "./TextGeneratorsSettings";
 import { UsageProviderSettings } from "./UsageProviderSettings";
@@ -561,6 +566,9 @@ function AccessGatedProviderSettings({
 }
 
 const NO_PROJECT_IDS: readonly ProjectId[] = [];
+/** The provider list selection that shows the Agent-Lend control center. */
+export const AGENT_LEND_SELECTION = "agentLend";
+const AGENT_LEND_SELECTION_HASH = "agent-lend";
 const NO_FAVORITES: UnifiedSettings["favorites"] = [];
 
 export function EnvironmentProviderSettings({
@@ -615,9 +623,25 @@ export function EnvironmentProviderSettings({
   });
   const [isRefreshingProviders, setIsRefreshingProviders] = useState(false);
   const [isAddInstanceDialogOpen, setIsAddInstanceDialogOpen] = useState(false);
-  const [selectedInstanceId, setSelectedInstanceId] = useState<ProviderInstanceId | null>(
-    targetInstanceId ?? null,
+  const searchTargetId = useSettingsSearchTargetId();
+  const [selectedInstanceId, setSelectedInstanceId] = useState<
+    ProviderInstanceId | typeof AGENT_LEND_SELECTION | null
+  >(() =>
+    searchTargetId === searchableSetting("agent-lend").id ||
+    (targetInstanceId as string | undefined) === AGENT_LEND_SELECTION ||
+    (typeof window !== "undefined" && window.location.hash === `#${AGENT_LEND_SELECTION_HASH}`)
+      ? AGENT_LEND_SELECTION
+      : (targetInstanceId ?? null),
   );
+  // Search can land on Agent-Lend after this panel mounted.
+  const [handledSearchTargetId, setHandledSearchTargetId] = useState(searchTargetId);
+  if (handledSearchTargetId !== searchTargetId) {
+    setHandledSearchTargetId(searchTargetId);
+    if (searchTargetId === searchableSetting("agent-lend").id) {
+      setSelectedInstanceId(AGENT_LEND_SELECTION);
+    }
+  }
+  const agentLendSelected = selectedInstanceId === AGENT_LEND_SELECTION;
   const [updatingProviderInstanceIds, setUpdatingProviderInstanceIds] = useState<
     ReadonlySet<ProviderInstanceId>
   >(() => new Set());
@@ -768,7 +792,7 @@ export function EnvironmentProviderSettings({
     instancesByDriver.set(driver, list);
   }
 
-  const rows: InstanceRow[] = [];
+  const allRows: InstanceRow[] = [];
   const visibleDriverKinds = new Set<ProviderDriverKind>(
     visibleProviderSettings.map((providerSettings) => providerSettings.provider),
   );
@@ -791,7 +815,7 @@ export function EnvironmentProviderSettings({
         resolveProviderInstanceEnabled(explicitInstance ?? { driver }) ||
         defaultInstanceId === targetInstanceId)
     ) {
-      rows.push({
+      allRows.push({
         instanceId: defaultInstanceId,
         explicitInstance,
         driver,
@@ -801,7 +825,7 @@ export function EnvironmentProviderSettings({
     }
     for (const [id, instance] of instancesByDriver.get(providerSettings.provider) ?? []) {
       if (id === defaultInstanceId) continue;
-      rows.push({
+      allRows.push({
         instanceId: id,
         explicitInstance: instance,
         driver: instance.driver,
@@ -812,7 +836,7 @@ export function EnvironmentProviderSettings({
   for (const [driver, list] of instancesByDriver) {
     if (visibleDriverKinds.has(driver)) continue;
     for (const [id, instance] of list) {
-      rows.push({
+      allRows.push({
         instanceId: id,
         explicitInstance: instance,
         driver: instance.driver,
@@ -821,13 +845,18 @@ export function EnvironmentProviderSettings({
     }
   }
 
+  // Borrowed agent-lend leases are ephemeral; they live in the Agent-Lend entry, not as cards.
+  const rows = allRows.filter((row) => !isAgentLendInstanceId(row.instanceId));
+
   const targetInstanceMissing =
+    !agentLendSelected &&
     targetInstanceId !== undefined &&
     selectedInstanceId === targetInstanceId &&
     !rows.some((row) => row.instanceId === targetInstanceId);
-  const selectedRow =
-    rows.find((row) => row.instanceId === selectedInstanceId) ??
-    (targetInstanceMissing ? null : (rows[0] ?? null));
+  const selectedRow = agentLendSelected
+    ? null
+    : (rows.find((row) => row.instanceId === selectedInstanceId) ??
+      (targetInstanceMissing ? null : (rows[0] ?? null)));
 
   const persistInstance = async (
     instanceId: ProviderInstanceId,
@@ -1139,12 +1168,26 @@ export function EnvironmentProviderSettings({
                     <T>Add provider</T>
                   </button>
                 ) : null}
+                <AgentLendProviderListRow
+                  environmentId={environmentId}
+                  selected={agentLendSelected}
+                  onSelect={() => setSelectedInstanceId(AGENT_LEND_SELECTION)}
+                />
               </div>
             </ScrollArea>
           </div>
 
           <div data-provider-detail className="min-w-0 @min-[48rem]/providers:min-h-0">
-            {selectedRow ? (
+            {agentLendSelected ? (
+              <ScrollArea scrollFade chainVerticalScroll className="@min-[48rem]/providers:h-full">
+                <div className="space-y-6 py-4">
+                  <AgentLendSettingsDetail
+                    environmentId={environmentId}
+                    readOnly={readOnly || !canManageProviders}
+                  />
+                </div>
+              </ScrollArea>
+            ) : selectedRow ? (
               <ScrollArea scrollFade chainVerticalScroll className="@min-[48rem]/providers:h-full">
                 {/* Flat sections run dividers edge to edge and inset text like the list beside them. */}
                 <div className="space-y-6 py-4">

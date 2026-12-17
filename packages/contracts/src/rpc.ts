@@ -48,6 +48,29 @@ import {
   ChatGptHandoffInput,
   ChatGptHandoffState,
 } from "./providerSetup.ts";
+import {
+  AgentLendAnswerApprovalInput,
+  AgentLendCancelLeaseRequestInput,
+  AgentLendCancelLeaseRequestResult,
+  AgentLendControlDaemonInput,
+  AgentLendCreateInviteResult,
+  AgentLendError,
+  AgentLendInitInput,
+  AgentLendInstallCliResult,
+  AgentLendJoinPeerInput,
+  AgentLendOverview,
+  AgentLendPeer,
+  AgentLendProbePeersInput,
+  AgentLendProbePeersResult,
+  AgentLendReleaseLeaseInput,
+  AgentLendRemovePeerInput,
+  AgentLendRequestLeaseInput,
+  AgentLendRequestLeaseResult,
+  AgentLendRevokeLeaseInput,
+  AgentLendStreamEvent,
+  AgentLendUpdateConfigInput,
+  AgentLendUpdatePeerTrustInput,
+} from "./agentLend.ts";
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
 import * as RpcGroup from "effect/rpc/RpcGroup";
@@ -667,6 +690,22 @@ export const WS_METHODS = {
   peerLinksThreadItem: "peerLinks.threadItem",
   peerLinksPairClient: "peerLinks.pairClient",
   peerLinksPairLink: "peerLinks.pairLink",
+  agentLendGetOverview: "agentLend.getOverview",
+  agentLendProbePeers: "agentLend.probePeers",
+  agentLendSubscribe: "agentLend.subscribe",
+  agentLendRequestLease: "agentLend.requestLease",
+  agentLendCancelLeaseRequest: "agentLend.cancelLeaseRequest",
+  agentLendReleaseLease: "agentLend.releaseLease",
+  agentLendRevokeLease: "agentLend.revokeLease",
+  agentLendCreateInvite: "agentLend.createInvite",
+  agentLendJoinPeer: "agentLend.joinPeer",
+  agentLendUpdatePeerTrust: "agentLend.updatePeerTrust",
+  agentLendRemovePeer: "agentLend.removePeer",
+  agentLendUpdateConfig: "agentLend.updateConfig",
+  agentLendInit: "agentLend.init",
+  agentLendControlDaemon: "agentLend.controlDaemon",
+  agentLendAnswerApproval: "agentLend.answerApproval",
+  agentLendInstallCli: "agentLend.installCli",
   serverGetSettings: "server.getSettings",
   serverUpdateSettings: "server.updateSettings",
   serverDiscoverSourceControl: "server.discoverSourceControl",
@@ -1106,6 +1145,103 @@ const WsThreadHandoffAdoptRpc = Rpc.make(WS_METHODS.threadHandoffAdopt, {
 const WsServerReclaimDatabaseSpaceRpc = Rpc.make(WS_METHODS.serverReclaimDatabaseSpace, {
   payload: Schema.Struct({}),
   error: Schema.Union([DatabaseReclaimError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentLendGetOverviewRpc = Rpc.make(WS_METHODS.agentLendGetOverview, {
+  payload: Schema.Struct({}),
+  success: AgentLendOverview,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentLendProbePeersRpc = Rpc.make(WS_METHODS.agentLendProbePeers, {
+  payload: AgentLendProbePeersInput,
+  success: AgentLendProbePeersResult,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentLendSubscribeRpc = Rpc.make(WS_METHODS.agentLendSubscribe, {
+  payload: Schema.Struct({}),
+  success: AgentLendStreamEvent,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
+const WsAgentLendRequestLeaseRpc = Rpc.make(WS_METHODS.agentLendRequestLease, {
+  payload: AgentLendRequestLeaseInput,
+  success: AgentLendRequestLeaseResult,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentLendCancelLeaseRequestRpc = Rpc.make(WS_METHODS.agentLendCancelLeaseRequest, {
+  payload: AgentLendCancelLeaseRequestInput,
+  success: AgentLendCancelLeaseRequestResult,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentLendReleaseLeaseRpc = Rpc.make(WS_METHODS.agentLendReleaseLease, {
+  payload: AgentLendReleaseLeaseInput,
+  success: Schema.Void,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentLendRevokeLeaseRpc = Rpc.make(WS_METHODS.agentLendRevokeLease, {
+  payload: AgentLendRevokeLeaseInput,
+  success: Schema.Void,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentLendCreateInviteRpc = Rpc.make(WS_METHODS.agentLendCreateInvite, {
+  payload: Schema.Struct({}),
+  success: AgentLendCreateInviteResult,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentLendJoinPeerRpc = Rpc.make(WS_METHODS.agentLendJoinPeer, {
+  payload: AgentLendJoinPeerInput,
+  success: AgentLendPeer,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentLendUpdatePeerTrustRpc = Rpc.make(WS_METHODS.agentLendUpdatePeerTrust, {
+  payload: AgentLendUpdatePeerTrustInput,
+  success: AgentLendOverview,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentLendRemovePeerRpc = Rpc.make(WS_METHODS.agentLendRemovePeer, {
+  payload: AgentLendRemovePeerInput,
+  success: AgentLendOverview,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentLendUpdateConfigRpc = Rpc.make(WS_METHODS.agentLendUpdateConfig, {
+  payload: AgentLendUpdateConfigInput,
+  success: AgentLendOverview,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentLendInitRpc = Rpc.make(WS_METHODS.agentLendInit, {
+  payload: AgentLendInitInput,
+  success: AgentLendOverview,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentLendControlDaemonRpc = Rpc.make(WS_METHODS.agentLendControlDaemon, {
+  payload: AgentLendControlDaemonInput,
+  success: AgentLendOverview,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentLendAnswerApprovalRpc = Rpc.make(WS_METHODS.agentLendAnswerApproval, {
+  payload: AgentLendAnswerApprovalInput,
+  success: Schema.Void,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentLendInstallCliRpc = Rpc.make(WS_METHODS.agentLendInstallCli, {
+  payload: Schema.Struct({}),
+  success: AgentLendInstallCliResult,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
 });
 
 const WsPeerLinksListRpc = Rpc.make(WS_METHODS.peerLinksList, {
@@ -2810,6 +2946,22 @@ export const WsRpcGroup = RpcGroup.make(
   WsPeerLinksThreadItemRpc,
   WsPeerLinksPairClientRpc,
   WsPeerLinksPairLinkRpc,
+  WsAgentLendGetOverviewRpc,
+  WsAgentLendProbePeersRpc,
+  WsAgentLendSubscribeRpc,
+  WsAgentLendRequestLeaseRpc,
+  WsAgentLendCancelLeaseRequestRpc,
+  WsAgentLendReleaseLeaseRpc,
+  WsAgentLendRevokeLeaseRpc,
+  WsAgentLendCreateInviteRpc,
+  WsAgentLendJoinPeerRpc,
+  WsAgentLendUpdatePeerTrustRpc,
+  WsAgentLendRemovePeerRpc,
+  WsAgentLendUpdateConfigRpc,
+  WsAgentLendInitRpc,
+  WsAgentLendControlDaemonRpc,
+  WsAgentLendAnswerApprovalRpc,
+  WsAgentLendInstallCliRpc,
   WsServerDiscoverSourceControlRpc,
   WsServerCheckSecretSourceRpc,
   WsServerSearchAcpRegistryRpc,

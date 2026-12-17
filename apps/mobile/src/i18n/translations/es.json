@@ -243,6 +243,8 @@
   "4254e3d054697333": ["Próximo restablecimiento ", ["time"]],
   "d476966d0432c477": ["Restablecimiento ", ["time"]],
   "d4111b58decfa721": "Hora de restablecimiento no disponible",
+  "05ff62573c8558f7": "Agent-Lend request failed.",
+  "2af14385ce8c76d3": "Agent-Lend is unavailable on this environment.",
   "7f259835c8818a22": "Introduce una URL",
   "f2c28d57ce1b0bae": "Imagen en imagen no está disponible",
   "3e2baa73d40b4fe6": "No se pudo abrir esta dirección",
@@ -3085,6 +3087,14 @@
   "4a2528bddfc4b083": "La solicitud falló.",
   "cae1855877242c2a": "Reemplazando…",
   "2972f2817ea47c52": "Conectando…",
+  "94aa319882f87232": "Install agent-lend on this environment to get started.",
+  "086af054ba12f795": "Single-use invite",
+  "f7b96a21de3257f9": "Copy invite",
+  "204c7f85358e2653": "Join a friend",
+  "708763decc7bdb2b": "Invite token",
+  "7ed257a17b4f0f13": "Join",
+  "1e76c203c85af481": "Agent-Lend",
+  "8e87a705b94895b2": "Running",
   "eeb8a7b783677172": "Reemplazar",
   "ff4857d648aecb3d": "Conectar",
   "dfee3fb99d0ae924": "Crear uno",
@@ -3292,6 +3302,12 @@
   "7a9cc9da672fd662": "Este entorno no está conectado o esta conexión no puede usar sus modelos de voz.",
   "b6aae8d6ff8b786e": "Esta conexión no puede cambiar los ajustes de este entorno.",
   "5ec2998fb2e355f4": "Cargando modelos…",
+  "f9bb8d164411ea53": "Refresh friends",
+  "1a8f36a6f9c6c6ad": "Could not reach paired friends.",
+  "bfc31ff53ad5f61e": "Pair a friend in Providers settings.",
+  "a8b46de41a71c3c3": "No agents available.",
+  "32738deb3c249014": ["5h ", ["used"], "%"],
+  "196b3db9f5a4976d": ["Weekly ", ["used"], "%"],
   "3ac1369d8b4af862": "Este entorno no tiene modelos que listar.",
   "d7a188a723ac7d5a": [
     [
@@ -8024,6 +8040,23 @@
   "775c4a4f12684201": "Necesita tu respuesta",
   "7648cd8201317d85": "Falló",
   "cfc3f175863ddf0f": "Detenido",
+  "8175887471e4405f": "Start lending",
+  "9a9f9ba9b0890580": "Create invite",
+  "030626d10c11beb4": "Share usage summaries",
+  "7a4fbd96709cecaf": "Paired friends",
+  "65f67153312a3118": "No paired friends yet.",
+  "9cf4d5aa7762b02f": "Revoked",
+  "e8a381bd4a607afb": "Lending",
+  "2c52e20b61a732e5": "Borrowing",
+  "5a7db26fd2567d15": "Leases",
+  "f718e184e77093c2": ["Release ", ["agent"], " from ", ["friend"]],
+  "ef34f461bc1326ed": ["Revoke ", ["agent"], " for ", ["friend"]],
+  "b22cf644bc292776": "Choose provider",
+  "94ee149735776e03": "Request a lease?",
+  "e0d6bf5d9aedcbff": "Borrow for one hour with a $1 limit.",
+  "9c87c7017eb3f3f0": "Borrow for one hour with a 10% limit on the five-hour window.",
+  "44b7c08477214aeb": "Request",
+  "55deb73d09aefc3a": "Waiting for approval…",
   "914c456caa0095e0": ["Cargando plugins de ", ["provider"]],
   "51922e4821d3a5fd": ["Iniciando servidores MCP de ", ["provider"]],
   "c357fbf49a743a2a": ["Cargando hooks de ", ["provider"]],
@@ -8080,7 +8113,13 @@
   "82aeb2358dc16045": ["Esperando a ", ["groups"]],
   "1bd9dfcadea4c554": ["Ejecutando ", ["groups"]],
   "5caab9cd43475707": ["Esperándote · ", ["kind"]],
-  "ece450a743ee54dc": ["Esperándote · ", { "i": 1, "v": "v" }],
+  "ece450a743ee54dc": [
+    "Esperándote · ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "3e1325a7c4923f84": "Te necesita",
   "94d9357656f20c22": ["Esperándote · ", ["tasks"]],
   "d0a56145cb89b208": "Esperando a un subagente",
@@ -13645,7 +13684,14 @@
   "9f93cd2411723c4a": "Mantén pulsado un hilo. Elige «Más» → «Añadir al grupo» o, si ya está agrupado, «Más» → «Grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "3842b7c563d94e76": "Mantén pulsado un hilo. En «Más» y luego «Organizar» si aparece, elige «Añadir al grupo» o «Mover al grupo». Las bifurcaciones y los hilos iniciados por el agente se añaden automáticamente. Los subagentes quedan aparte.",
   "47cd1f3aafc890ef": [
-    ["count", "plural", { "one": [["shown"], " hilo"], "other": [["shown"], " hilos"] }]
+    [
+      "count",
+      "plural",
+      {
+        "one": [["shown"], " hilo"],
+        "other": [["shown"], " hilos"]
+      }
+    ]
   ],
   "5ca008b1629ffacb": ["Pull requests: ", ["count"]],
   "3e9a8eef15d24479": "Muestra los hilos del grupo.",

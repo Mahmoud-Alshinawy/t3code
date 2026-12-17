@@ -432,7 +432,7 @@ export interface ChatComposerHandle {
     sourceAnchor: AssistantCitationSourceAnchor,
   ) => boolean;
   replyToResponse: (response: ResponseContextRecord) => boolean;
-  openModelPicker: () => void;
+  openModelPicker: (options?: { initialTab?: "agentLend" }) => void;
   stepReasoningEffort: (direction: 1 | -1) => void;
   toggleModelPicker: () => void;
   openControl: (command: KeybindingCommand) => void;
@@ -1340,7 +1340,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   const [isDragOverComposer, setIsDragOverComposer] = useState(false);
   const [isComposerPrimaryActionsCompact, setIsComposerPrimaryActionsCompact] = useState(false);
-  const [isComposerModelPickerOpen, setIsComposerModelPickerOpen] = useState(false);
+  const [modelPickerState, setIsComposerModelPickerOpen] = useState<boolean | "agentLend">(false);
+  const isComposerModelPickerOpen = modelPickerState !== false;
   const isMobileViewport = useMediaQuery("max-sm");
   const isSoftwareKeyboardOpen = useSoftwareKeyboardOpen();
   const hasSoftwareKeyboard = useHasSoftwareKeyboard();
@@ -3320,6 +3321,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         modelOptionsByInstance={modelOptionsByInstance}
         terminalOpen={terminalOpen}
         modelPickerOpen={isComposerModelPickerOpen}
+        modelPickerInitialTab={modelPickerState === "agentLend" ? "agentLend" : null}
         onModelPickerOpenChange={setIsComposerModelPickerOpen}
         modelPickerIconClassName={composerProviderState.modelPickerIconClassName}
         getModelDisabledReason={getModelDisabledReason}
@@ -4161,7 +4163,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     };
   }, []);
 
-  const openModelPicker = () => {
+  const openModelPicker = (options?: { initialTab?: "agentLend" }) => {
     if (composerControlsHidden) {
       if (composerBlurFrameRef.current !== null) {
         window.cancelAnimationFrame(composerBlurFrameRef.current);
@@ -4169,7 +4171,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       }
       setIsComposerFocused(true);
     }
-    setIsComposerModelPickerOpen(true);
+    setIsComposerModelPickerOpen(options?.initialTab ?? true);
   };
   const openModelPickerStable = useStableCallback(openModelPicker);
 

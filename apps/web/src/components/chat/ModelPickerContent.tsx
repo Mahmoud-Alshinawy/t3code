@@ -1,7 +1,9 @@
 import { T, useGT, useLocale, useMessages, plural, part } from "gt-react";
 import { useLegendListRef } from "~/hooks/useLegendListRef";
 import {
+  type AgentLendBorrowerConfig,
   ANTIGRAVITY_DEFAULT_MODEL,
+  isAgentLendInstanceId,
   type ProviderInstanceId,
   type EnvironmentId,
   type ProviderDriverKind,
@@ -29,7 +31,9 @@ import {
 } from "react";
 import { ChevronRightIcon } from "lucide-react";
 import { ModelListRow } from "./ModelListRow";
-import { ModelPickerSidebar } from "./ModelPickerSidebar";
+import { ModelPickerSidebar, type ModelPickerTab } from "./ModelPickerSidebar";
+import { AgentLendPeerUsagePanel, AgentLendPickerPane } from "../agentLend/AgentLendPickerPane";
+import type { AgentLendRequestTarget } from "../agentLend/AgentLendRequestDialog";
 import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
 import { getProviderStatusMessage, hasProviderSetup } from "./ProviderStatusBanner";
 import {
@@ -148,12 +152,13 @@ function shouldOfferModelPickerSetup(
 
 function adjacentModelPickerProvider(input: {
   entries: ReadonlyArray<ProviderInstanceEntry>;
-  selectedInstanceId: ProviderInstanceId | "favorites";
+  selectedInstanceId: ModelPickerTab;
   direction: 1 | -1;
   disabledInstanceIds: ReadonlySet<ProviderInstanceId> | undefined;
   selectableUnavailableInstanceIds: ReadonlySet<ProviderInstanceId> | undefined;
+  includeAgentLend: boolean;
 }) {
-  const providers: Array<ProviderInstanceId | "favorites"> = [
+  const providers: Array<ModelPickerTab> = [
     "favorites",
     ...input.entries
       .filter(
@@ -163,6 +168,7 @@ function adjacentModelPickerProvider(input: {
             input.selectableUnavailableInstanceIds?.has(entry.instanceId)),
       )
       .map((entry) => entry.instanceId),
+    ...(input.includeAgentLend ? (["agentLend"] as const) : []),
   ];
   const index = providers.indexOf(input.selectedInstanceId);
   return providers[
@@ -370,11 +376,22 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   searchInputRef: RefObject<HTMLInputElement | null>;
   /** Sits beside an effort column: fills the shared row, and stacks above it on narrow screens. */
   docked?: boolean;
+  /** Docked right-hand column shown beside normal model lists; replaced by peer usage in Agent-Lend. */
+  effortColumn?: ReactNode;
   /** Right at the end of the search text moves into the popup's effort column. */
   onFocusEffort?: () => void;
   /** Closes the list column, inside the popup's fixed height. */
   listFooter?: ReactNode;
   onAddProvider?: () => void;
+  /** Adds the Agent-Lend tab. Only the chat composer's picker sets it: leases are per thread. */
+  enableAgentLend?: boolean;
+  /** Opens on this tab instead of the active provider's. */
+  initialTab?: "agentLend" | null;
+  /** Opens the borrow request dialog outside the picker so the picker closes first. */
+  onRequestBorrow?: (
+    target: AgentLendRequestTarget,
+    borrowerDefaults: AgentLendBorrowerConfig | null,
+  ) => void;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -383,14 +400,22 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     searchInputRef,
     keybindings: providedKeybindings,
     modelOptionsByInstance,
-    instanceEntries,
+    instanceEntries: allInstanceEntries,
     getModelDisabledReason,
     onInstanceModelChange,
     onToggleModel,
     onRequestClose,
     onOpenProviderSetup,
   } = props;
+  const enableAgentLend = props.enableAgentLend === true;
+  // Borrowed leases are ephemeral instances: they never reach a picker that saves its choice.
+  const instanceEntries = enableAgentLend
+    ? allInstanceEntries
+    : allInstanceEntries.filter((entry) => !isAgentLendInstanceId(entry.instanceId));
+  const hasActiveAgentLendLease =
+    enableAgentLend && allInstanceEntries.some((entry) => isAgentLendInstanceId(entry.instanceId));
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedAgentLendPeerId, setSelectedAgentLendPeerId] = useState<string | null>(null);
   const modelListRef = useRef<LegendListRef | null>(null);
   const pickerContentRef = useRef<HTMLDivElement>(null);
   const view = useOwnerWindow();
@@ -441,38 +466,45 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       activeEntry,
       modelOptionsByInstance.get(props.activeInstanceId) ?? [],
     );
-  const [selectedInstanceId, setSelectedInstanceId] = useState<ProviderInstanceId | "favorites">(
-    () => {
-      if (
-        props.lockedProvider !== null ||
-        activeInstanceHasSelectableUnavailableModel ||
-        activeInstanceNeedsSetup
-      ) {
-        return props.activeInstanceId;
-      }
-      const hasPickableFavorite = favorites.some((favorite) => {
-        const entry = instanceEntries.find((entry) => entry.instanceId === favorite.provider);
-        return (
-          entry !== undefined &&
-          (modelOptionsByInstance.get(favorite.provider) ?? []).some(
-            (option) =>
-              option.slug === favorite.model &&
-              shouldIncludeModelPickerOption({
-                entry,
-                option,
-                activeInstanceId: props.activeInstanceId,
-                activeModel: activeModelSlug,
-              }),
-          )
-        );
-      });
-      return hasPickableFavorite ? "favorites" : props.activeInstanceId;
-    },
-  );
+  const [selectedInstanceId, setSelectedInstanceId] = useState<ModelPickerTab>(() => {
+    if (
+      enableAgentLend &&
+      (props.initialTab === "agentLend" || isAgentLendInstanceId(props.activeInstanceId))
+    ) {
+      return "agentLend";
+    }
+    if (
+      props.lockedProvider !== null ||
+      activeInstanceHasSelectableUnavailableModel ||
+      activeInstanceNeedsSetup
+    ) {
+      return props.activeInstanceId;
+    }
+    const hasPickableFavorite = favorites.some((favorite) => {
+      const entry = instanceEntries.find((entry) => entry.instanceId === favorite.provider);
+      return (
+        entry !== undefined &&
+        (modelOptionsByInstance.get(favorite.provider) ?? []).some(
+          (option) =>
+            option.slug === favorite.model &&
+            shouldIncludeModelPickerOption({
+              entry,
+              option,
+              activeInstanceId: props.activeInstanceId,
+              activeModel: activeModelSlug,
+            }),
+        )
+      );
+    });
+    return hasPickableFavorite ? "favorites" : props.activeInstanceId;
+  });
   const { scanning: workspaceModelsScanning } = useProviderWorkspaceSnapshotRefresh({
     environmentId: props.environmentId,
     gitCwd: props.workspaceCwd ?? null,
-    instanceId: selectedInstanceId === "favorites" ? undefined : selectedInstanceId,
+    instanceId:
+      selectedInstanceId === "favorites" || selectedInstanceId === "agentLend"
+        ? undefined
+        : selectedInstanceId,
   });
   const favoritesSet = new Set(favorites.map((fav) => providerModelKey(fav.provider, fav.model)));
   const [expandedLegacyInstances, setExpandedLegacyInstances] = useState(
@@ -502,8 +534,11 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     searchInputRef.current?.focus({ preventScroll: true });
   };
 
-  const handleSelectInstance = (instanceId: ProviderInstanceId | "favorites") => {
+  const handleSelectInstance = (instanceId: ModelPickerTab) => {
     setSelectedInstanceId(instanceId);
+    if (instanceId !== "agentLend") {
+      setSelectedAgentLendPeerId(null);
+    }
     // Focusing the search on touch raises the on-screen keyboard on every provider tap.
     if (view.matchMedia("(pointer: coarse)").matches) return;
     view.requestAnimationFrame(() => {
@@ -649,8 +684,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const isSearching = searchQuery.trim().length > 0;
   // Fit the tallest tab so switching tabs never resizes the popup and moves the rail under the cursor.
   const tallestTabUnits = (() => {
-    const unitsByTab = new Map<ProviderInstanceId | "favorites", number>();
-    const addRow = (tab: ProviderInstanceId | "favorites") => {
+    const unitsByTab = new Map<ModelPickerTab, number>();
+    const addRow = (tab: ModelPickerTab) => {
       const previous = unitsByTab.get(tab);
       unitsByTab.set(
         tab,
@@ -687,7 +722,10 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     return disabled;
   })();
   const sidebarInstanceEntries = (() => {
-    const enabledEntries = instanceEntries.filter(isProviderInstancePickerVisible);
+    // Leases live under the Agent-Lend tab, never as rail icons of their own.
+    const enabledEntries = instanceEntries.filter(
+      (entry) => isProviderInstancePickerVisible(entry) && !isAgentLendInstanceId(entry.instanceId),
+    );
     if (!isLocked) {
       return enabledEntries;
     }
@@ -702,7 +740,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     }
     return [...available, ...disabled];
   })();
-  const showSidebar = !isSearching && sidebarInstanceEntries.length > 0;
+  const showSidebar = !isSearching && (sidebarInstanceEntries.length > 0 || enableAgentLend);
+  const showAgentLendPane = enableAgentLend && selectedInstanceId === "agentLend";
   const instanceOrder = instanceEntries.map((entry) => entry.instanceId);
 
   const filteredModels = (() => {
@@ -743,7 +782,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   })();
 
   const legacySection = (() => {
-    if (isSearching || selectedInstanceId === "favorites") {
+    if (isSearching || selectedInstanceId === "favorites" || selectedInstanceId === "agentLend") {
       return null;
     }
     const currentModels: ModelPickerItem[] = [];
@@ -768,10 +807,11 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   // backend as a collapsible heading. Search and Favorites stay flat.
   const subProviderSections = (() => {
     const subProviders =
-      isSearching || selectedInstanceId === "favorites"
+      isSearching || selectedInstanceId === "favorites" || selectedInstanceId === "agentLend"
         ? undefined
         : subProvidersByInstance.get(selectedInstanceId);
-    if (!subProviders || selectedInstanceId === "favorites") return null;
+    if (!subProviders || selectedInstanceId === "favorites" || selectedInstanceId === "agentLend")
+      return null;
     const { ungrouped, groups } = groupModelsBySubProvider(
       filteredModels,
       subProviders,
@@ -814,7 +854,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   })();
 
   const selectedEntry =
-    selectedInstanceId === "favorites" ? undefined : entryByInstanceId.get(selectedInstanceId);
+    selectedInstanceId === "favorites" || selectedInstanceId === "agentLend"
+      ? undefined
+      : entryByInstanceId.get(selectedInstanceId);
   const providerSetupEntries =
     !isSearching && canOpenProviderSetup
       ? instanceEntries.filter(
@@ -892,17 +934,21 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     keybindings,
     props.terminalOpen,
   );
+  // A lease shares its driver with a local instance; it must not badge the local one.
+  const localInstanceEntries = instanceEntries.filter(
+    (entry) => !isAgentLendInstanceId(entry.instanceId),
+  );
   const badgedInstanceIds = new Set(
-    instanceEntries
-      .filter((entry) => shouldShowInstanceBadge(entry, instanceEntries))
+    localInstanceEntries
+      .filter((entry) => shouldShowInstanceBadge(entry, localInstanceEntries))
       .map((entry) => entry.instanceId),
   );
   const badgeTextByInstanceId = new Map(
-    instanceEntries
+    localInstanceEntries
       .filter((entry) => badgedInstanceIds.has(entry.instanceId))
       .map(
         (entry) =>
-          [entry.instanceId, resolveProviderInstanceInitials(entry, instanceEntries)] as const,
+          [entry.instanceId, resolveProviderInstanceInitials(entry, localInstanceEntries)] as const,
       ),
   );
   const modelListExtraData = {
@@ -912,6 +958,14 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     modelJumpLabelByKey,
     activeModelKey,
     selectedModelKeySet,
+  };
+
+  const focusRail = () => {
+    const sidebar = pickerContentRef.current?.querySelector("[data-model-picker-sidebar]");
+    const button =
+      sidebar?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]:not(:disabled)') ??
+      sidebar?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+    button?.focus();
   };
 
   const onWindowKeyDown = (event: globalThis.KeyboardEvent) => {
@@ -938,11 +992,16 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
         direction: command === "modelPicker.nextProvider" ? 1 : -1,
         disabledInstanceIds: lockedDisabledInstanceIds,
         selectableUnavailableInstanceIds,
+        includeAgentLend: enableAgentLend,
       });
       setSearchQuery("");
       handleSelectInstance(next);
       announce(
-        next === "favorites" ? gt`Favorites` : (entryByInstanceId.get(next)?.displayName ?? next),
+        next === "favorites"
+          ? gt`Favorites`
+          : next === "agentLend"
+            ? gt`Agent-Lend`
+            : (entryByInstanceId.get(next)?.displayName ?? next),
         "model-picker",
       );
       return;
@@ -970,48 +1029,74 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     announce(gt`Model: ${{ name: name ?? selectedSlug }}`, "model-picker");
   };
 
-  return (
-    // One provider, so moving between provider icons does not repeat the hover delay.
-    <TooltipProvider>
-      <WindowKeyDownListener onKeyDown={onWindowKeyDown} />
-      <div
-        ref={pickerContentRef}
-        className={cn(
-          "relative flex w-screen max-w-90 flex-row overflow-hidden",
-          props.docked ? "max-sm:h-56 max-sm:w-full max-sm:max-w-none" : "max-h-86.5",
-        )}
-        // Docked, the popup sets the height; a minimum here would overflow short windows.
-        style={
-          props.docked
-            ? undefined
-            : isSearching
-              ? { height: searchHeight }
+  const content = (
+    <div
+      ref={pickerContentRef}
+      className={cn(
+        "relative flex w-screen max-w-90 flex-row overflow-hidden",
+        props.docked ? "max-sm:h-56 max-sm:w-full max-sm:max-w-none" : "max-h-86.5",
+      )}
+      // Docked, the popup sets the height; a minimum here would overflow short windows.
+      style={
+        props.docked
+          ? undefined
+          : isSearching
+            ? { height: searchHeight }
+            : showAgentLendPane
+              ? { height: "calc(var(--spacing) * 86.5)" }
               : {
                   minHeight: `min(calc(var(--spacing) * ${tallestTabUnits + LIST_CHROME_UNITS} + 1px), calc(var(--spacing) * 86.5))`,
                 }
-        }
-        data-model-picker-content="true"
-      >
-        {showSidebar && (
-          <ModelPickerSidebar
-            selectedInstanceId={selectedInstanceId}
-            onSelectInstance={handleSelectInstance}
-            onFocusSearch={focusSearchInput}
-            instanceEntries={sidebarInstanceEntries}
-            badgeTextByInstanceId={badgeTextByInstanceId}
-            showFavorites
-            {...(props.onAddProvider ? { onAddProvider: props.onAddProvider } : {})}
-            {...(selectableUnavailableInstanceIds ? { selectableUnavailableInstanceIds } : {})}
-            {...(lockedDisabledInstanceIds
-              ? {
-                  disabledInstanceIds: lockedDisabledInstanceIds,
-                  getDisabledInstanceTooltip: (entry: ProviderInstanceEntry) =>
-                    gt`${{ provider: entry.displayName }} is unavailable in this thread. Start a new thread to switch providers.`,
-                }
-              : {})}
-          />
-        )}
+      }
+      data-model-picker-content="true"
+    >
+      {showSidebar && (
+        <ModelPickerSidebar
+          selectedInstanceId={selectedInstanceId}
+          onSelectInstance={handleSelectInstance}
+          onFocusSearch={focusSearchInput}
+          instanceEntries={sidebarInstanceEntries}
+          badgeTextByInstanceId={badgeTextByInstanceId}
+          showFavorites
+          showAgentLend={enableAgentLend}
+          agentLendActive={hasActiveAgentLendLease}
+          {...(props.onAddProvider ? { onAddProvider: props.onAddProvider } : {})}
+          {...(selectableUnavailableInstanceIds ? { selectableUnavailableInstanceIds } : {})}
+          {...(lockedDisabledInstanceIds
+            ? {
+                disabledInstanceIds: lockedDisabledInstanceIds,
+                getDisabledInstanceTooltip: (entry: ProviderInstanceEntry) =>
+                  gt`${{ provider: entry.displayName }} is unavailable in this thread. Start a new thread to switch providers.`,
+              }
+            : {})}
+        />
+      )}
 
+      {showAgentLendPane ? (
+        <div
+          className={cn(
+            "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-muted/40",
+            showSidebar && "border-l border-border/70",
+          )}
+        >
+          <AgentLendPickerPane
+            environmentId={props.environmentId}
+            activeInstanceId={props.activeInstanceId}
+            activeModel={activeModelSlug}
+            lockedProvider={lockedProvider}
+            modelOptionsByInstance={modelOptionsByInstance}
+            searchInputRef={searchInputRef}
+            getModelDisabledReason={getModelDisabledReason}
+            onInstanceModelChange={onInstanceModelChange}
+            onRequestClose={onRequestClose}
+            onRequestBorrow={props.onRequestBorrow}
+            selectedPeerId={selectedAgentLendPeerId}
+            onSelectPeer={setSelectedAgentLendPeerId}
+            onFocusRail={focusRail}
+          />
+          {props.listFooter}
+        </div>
+      ) : (
         <Combobox<string, boolean>
           inline
           items={allItemKeys}
@@ -1276,7 +1361,47 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
             {props.listFooter}
           </div>
         </Combobox>
-      </div>
+      )}
+    </div>
+  );
+
+  return (
+    // One provider, so moving between provider icons does not repeat the hover delay.
+    <TooltipProvider>
+      <WindowKeyDownListener onKeyDown={onWindowKeyDown} />
+      {props.effortColumn !== undefined ? (
+        // One fixed height, so a model with more options never resizes the popup. Short windows
+        // shrink it and keep the footer.
+        <div className="flex h-86.5 min-h-0 max-sm:h-auto max-sm:flex-col">
+          {content}
+          <div
+            data-model-picker-effort
+            className="flex min-h-0 w-48 flex-col sm:shrink-0 border-l border-border/70 bg-muted/40 max-sm:h-64 max-sm:w-full max-sm:border-t max-sm:border-l-0"
+            onKeyDown={(event) => {
+              if (event.key !== "ArrowLeft" || event.altKey || event.ctrlKey || event.metaKey)
+                return;
+              event.preventDefault();
+              event.stopPropagation();
+              searchInputRef.current?.focus();
+            }}
+          >
+            {showAgentLendPane ? (
+              selectedAgentLendPeerId === null && isAgentLendInstanceId(props.activeInstanceId) ? (
+                props.effortColumn
+              ) : (
+                <AgentLendPeerUsagePanel
+                  environmentId={props.environmentId}
+                  peerId={selectedAgentLendPeerId}
+                />
+              )
+            ) : (
+              props.effortColumn
+            )}
+          </div>
+        </div>
+      ) : (
+        content
+      )}
     </TooltipProvider>
   );
 });

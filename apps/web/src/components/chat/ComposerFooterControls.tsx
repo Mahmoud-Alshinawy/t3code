@@ -328,6 +328,8 @@ export function ComposerModelPicker({
   return (
     <ProviderModelPicker
       {...pickerProps}
+      // Borrowed leases switch this thread only, so the composer is the one picker that lists them.
+      enableAgentLend={pickerProps.enableAgentLend ?? true}
       {...(multipleModelsEnabled
         ? {
             ...(multipleModelSelections !== null

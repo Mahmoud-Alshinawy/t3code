@@ -4,6 +4,7 @@ import { memo, type Dispatch, type SetStateAction, useLayoutEffect, useRef, useS
 import { msg, T, useMessages } from "gt-react";
 import { PlusIcon, StarIcon } from "lucide-react";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { AgentLendIcon } from "../agentLend/AgentLendIcon";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
 import type { MessageResolver } from "../../i18n/messages";
@@ -44,6 +45,9 @@ function describeUnavailableInstance(
   );
 }
 
+/** A rail tab: a provider instance, the Favorites list or the Agent-Lend pane. */
+export type ModelPickerTab = ProviderInstanceId | "favorites" | "agentLend";
+
 const PICKER_TOOLTIP_SIDE = "left" as const;
 const PICKER_TOOLTIP_SIDE_OFFSET = 8;
 const RAIL_BUTTON_CLASS_NAME =
@@ -59,7 +63,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
   selectableUnavailableInstanceIds: ReadonlySet<ProviderInstanceId> | undefined;
   getDisabledInstanceTooltip: ((entry: ProviderInstanceEntry) => string) | undefined;
   messageResolver: MessageResolver;
-  onSelectInstance: (instanceId: ProviderInstanceId | "favorites") => void;
+  onSelectInstance: (instanceId: ModelPickerTab) => void;
   setHoveredInstanceId: Dispatch<SetStateAction<ProviderInstanceId | null>>;
 }) {
   const isUnavailable = !isProviderInstancePickerReady(props.entry);
@@ -140,8 +144,8 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
 });
 
 export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
-  selectedInstanceId: ProviderInstanceId | "favorites";
-  onSelectInstance: (instanceId: ProviderInstanceId | "favorites") => void;
+  selectedInstanceId: ModelPickerTab;
+  onSelectInstance: (instanceId: ModelPickerTab) => void;
   onFocusSearch: () => void;
   instanceEntries: ReadonlyArray<ProviderInstanceEntry>;
   /** Resolved over the picker's full instance list, so the rail matches the rows and trigger. */
@@ -152,6 +156,10 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
   getDisabledInstanceTooltip?: (entry: ProviderInstanceEntry) => string;
   /** Pins an Add provider action under the scrolling provider list. */
   onAddProvider?: () => void;
+  /** Shows the Agent-Lend tab under the last provider; the composer's picker only. */
+  showAgentLend?: boolean;
+  /** Marks the Agent-Lend tab while a borrowed lease is running. */
+  agentLendActive?: boolean;
 }) {
   const m = useMessages();
   const showFavorites = props.showFavorites ?? true;
@@ -177,6 +185,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
     props.instanceEntries,
     props.selectedInstanceId,
     showFavorites,
+    props.showAgentLend,
   ]);
 
   return (
@@ -249,6 +258,43 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
               setHoveredInstanceId={setHoveredInstanceId}
             />
           ))}
+          {props.showAgentLend ? (
+            <div className="relative w-full" data-model-picker-provider="agentLend">
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Toolbar.Button
+                      className={RAIL_BUTTON_CLASS_NAME}
+                      onClick={() => props.onSelectInstance("agentLend")}
+                      type="button"
+                      aria-label={
+                        props.agentLendActive
+                          ? m(msg("Agent-Lend, lease active"))
+                          : m(msg("Agent-Lend"))
+                      }
+                      aria-pressed={props.selectedInstanceId === "agentLend"}
+                    >
+                      <AgentLendIcon className="size-5 shrink-0" />
+                      {props.agentLendActive ? (
+                        <span
+                          aria-hidden
+                          data-agent-lend-active-indicator="true"
+                          className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-success"
+                        />
+                      ) : null}
+                    </Toolbar.Button>
+                  }
+                />
+                <TooltipPopup
+                  side={PICKER_TOOLTIP_SIDE}
+                  sideOffset={PICKER_TOOLTIP_SIDE_OFFSET}
+                  align="center"
+                >
+                  <T>Agent-Lend</T>
+                </TooltipPopup>
+              </Tooltip>
+            </div>
+          ) : null}
         </div>
       </div>
       {props.onAddProvider ? (

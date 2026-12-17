@@ -22,6 +22,7 @@ import { CanRememberProjectApproval } from "./orchestration-v2/CommandPolicy.ts"
 import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
+import * as AgentLendService from "./agentLend/AgentLendService.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 
@@ -3437,6 +3438,7 @@ const layerWsRpc = (
         const databaseStorage = yield* DatabaseStorage.DatabaseStorage;
         const serverSettings = yield* ServerSettings.ServerSettingsService;
         const peerLinks = yield* PeerLinks.PeerLinks;
+        const agentLend = yield* AgentLendService.AgentLendService;
         const peerLinkRequests = yield* PeerLinkRequests.PeerLinkRequests;
         const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
         const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
@@ -4250,6 +4252,22 @@ const layerWsRpc = (
           [WS_METHODS.serverGetStorageCleanupReport]: () => storageCleanup.reports,
           [WS_METHODS.serverGetDatabaseStorage]: () => databaseStorage.status,
           [WS_METHODS.serverReclaimDatabaseSpace]: () => databaseStorage.requestReclaim,
+          [WS_METHODS.agentLendGetOverview]: (_input) => agentLend.getOverview,
+          [WS_METHODS.agentLendProbePeers]: (input) => agentLend.probePeers(input),
+          [WS_METHODS.agentLendSubscribe]: (_input) => agentLend.subscribe,
+          [WS_METHODS.agentLendRequestLease]: (input) => agentLend.requestLease(input),
+          [WS_METHODS.agentLendCancelLeaseRequest]: (input) => agentLend.cancelLeaseRequest(input),
+          [WS_METHODS.agentLendReleaseLease]: (input) => agentLend.releaseLease(input),
+          [WS_METHODS.agentLendRevokeLease]: (input) => agentLend.revokeLease(input),
+          [WS_METHODS.agentLendCreateInvite]: (_input) => agentLend.createInvite,
+          [WS_METHODS.agentLendJoinPeer]: (input) => agentLend.joinPeer(input),
+          [WS_METHODS.agentLendUpdatePeerTrust]: (input) => agentLend.updatePeerTrust(input),
+          [WS_METHODS.agentLendRemovePeer]: (input) => agentLend.removePeer(input),
+          [WS_METHODS.agentLendUpdateConfig]: (input) => agentLend.updateConfig(input),
+          [WS_METHODS.agentLendInit]: (input) => agentLend.init(input),
+          [WS_METHODS.agentLendControlDaemon]: (input) => agentLend.controlDaemon(input),
+          [WS_METHODS.agentLendAnswerApproval]: (input) => agentLend.answerApproval(input),
+          [WS_METHODS.agentLendInstallCli]: (_input) => agentLend.installCli,
           [WS_METHODS.peerLinksList]: (_input) =>
             peerLinks.list.pipe(Effect.map((links) => ({ links }))),
           [WS_METHODS.peerLinksNames]: (_input) =>

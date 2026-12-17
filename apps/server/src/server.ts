@@ -108,6 +108,8 @@ import * as TextGeneration from "./textGeneration/TextGeneration.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
 import * as SecretResolver from "./secrets/SecretResolver.ts";
 import * as ProviderInstanceRegistryHydration from "./provider/ProviderInstanceRegistryHydration.ts";
+import * as AgentLendEphemeralInstances from "./agentLend/AgentLendEphemeralInstances.ts";
+import * as AgentLendService from "./agentLend/AgentLendService.ts";
 import * as ProviderHostPathWatcher from "./provider/ProviderHostPathWatcher.ts";
 import * as ProjectSettingsOverrideSweep from "./provider/ProjectSettingsOverrideSweep.ts";
 import * as TerminalManager from "./terminal/Manager.ts";
@@ -882,10 +884,17 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   Layer.provideMerge(HistoryReads.layer.pipe(Layer.provideMerge(layerPersistence))),
   Layer.provideMerge(Layer.mergeAll(Keybindings.layer, UsageLimitSources.layer)),
   Layer.provideMerge(ProviderRegistry.layer),
+  // A lease waits for the registry to run its instance, and hydration merges live leases'
+  // instances over the ones settings derive.
   Layer.provideMerge(
-    ProviderInstanceRegistryHydration.layer.pipe(
-      Layer.provide(SqlitePersistence.layerConfig),
-      Layer.provide(layerNativeTelemetry),
+    AgentLendService.layer.pipe(
+      Layer.provideMerge(
+        ProviderInstanceRegistryHydration.layer.pipe(
+          Layer.provide(SqlitePersistence.layerConfig),
+          Layer.provide(layerNativeTelemetry),
+        ),
+      ),
+      Layer.provideMerge(AgentLendEphemeralInstances.layer),
     ),
   ),
   // One gate for the server, below hydration so the Claude adapter sees it: layers memoize by

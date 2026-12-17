@@ -1264,6 +1264,22 @@ const SETTINGS_SEARCH_ITEMS = [
     providerSettingsOnly: true,
   },
   {
+    id: "agent-lend",
+    targetId: "agent-lend",
+    title: msg("Agent-Lend"),
+    to: "/settings/providers",
+    searchTerms: [
+      msg("agent-lend"),
+      msg("lend"),
+      msg("borrow"),
+      msg("peer"),
+      msg("quota"),
+      msg("share"),
+      msg("friends invite pair lease daemon reserve auto-approve"),
+    ],
+    providerSettingsOnly: true,
+  },
+  {
     id: "text-generators",
     title: msg("Text generators"),
     to: "/settings/providers",

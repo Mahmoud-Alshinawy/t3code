@@ -109,6 +109,21 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.peerLinksAnswerRequest]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksPairClient]: AuthAccessWriteScope,
   [WS_METHODS.peerLinksPairLink]: AuthAccessWriteScope,
+  // A borrowed lease spends another machine's subscription, as starting a turn spends this one's.
+  [WS_METHODS.agentLendRequestLease]: AuthOrchestrationOperateScope,
+  [WS_METHODS.agentLendCancelLeaseRequest]: AuthOrchestrationOperateScope,
+  [WS_METHODS.agentLendReleaseLease]: AuthOrchestrationOperateScope,
+  // Lending, peers, the daemon and the CLI install change which agents and accounts run here.
+  [WS_METHODS.agentLendRevokeLease]: AuthProvidersManageScope,
+  [WS_METHODS.agentLendCreateInvite]: AuthProvidersManageScope,
+  [WS_METHODS.agentLendJoinPeer]: AuthProvidersManageScope,
+  [WS_METHODS.agentLendUpdatePeerTrust]: AuthProvidersManageScope,
+  [WS_METHODS.agentLendRemovePeer]: AuthProvidersManageScope,
+  [WS_METHODS.agentLendUpdateConfig]: AuthProvidersManageScope,
+  [WS_METHODS.agentLendInit]: AuthProvidersManageScope,
+  [WS_METHODS.agentLendControlDaemon]: AuthProvidersManageScope,
+  [WS_METHODS.agentLendAnswerApproval]: AuthProvidersManageScope,
+  [WS_METHODS.agentLendInstallCli]: AuthProvidersManageScope,
   // Moving a thread ends its work here and starts it on the linked environment.
   [WS_METHODS.threadHandoffStart]: AuthOrchestrationOperateScope,
   [WS_METHODS.threadHandoffCancel]: AuthOrchestrationOperateScope,

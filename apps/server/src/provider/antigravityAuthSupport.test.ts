@@ -101,7 +101,11 @@ describe("Antigravity process environment", () => {
   });
 
   it("passes only the configured method's credential and keeps the GCP pair out of the environment", () => {
-    const baseEnv = { PATH: "/usr/bin", GOOGLE_API_KEY: "ambient-key" };
+    const baseEnv = {
+      PATH: "/usr/bin",
+      GOOGLE_API_KEY: "ambient-key",
+      GOOGLE_GEMINI_BASE_URL: "http://127.0.0.1:4100",
+    };
     const spawnFor = (auth: AntigravityAuthConfig) =>
       buildAntigravityAcpSpawnInput({
         installation: { executablePath: "/usr/bin/agy" },
@@ -118,6 +122,7 @@ describe("Antigravity process environment", () => {
       gcpLocation: "us-central1",
     });
     expect(geminiKey.GEMINI_API_KEY).toBe("gemini-secret");
+    expect(geminiKey.GOOGLE_GEMINI_BASE_URL).toBe("http://127.0.0.1:4100");
     expect(geminiKey.GOOGLE_API_KEY).toBeUndefined();
     expect(geminiKey.GOOGLE_CLOUD_PROJECT).toBeUndefined();
 

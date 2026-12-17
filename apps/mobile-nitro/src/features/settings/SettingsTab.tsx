@@ -1,3 +1,4 @@
+import { AgentLendScreen } from "../agentLend/AgentLend.tsx";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { msg } from "gt-i18n";
 import type { ComponentType } from "react";
@@ -78,6 +79,7 @@ const StandardVoiceScreen = standardSettings(VoiceScreen);
 const StandardVoiceAdvancedScreen = standardSettings(VoiceAdvancedScreen);
 const StandardVoiceModelsScreen = standardSettings(VoiceModelsScreen);
 const StandardCloudVoiceScreen = standardSettings(CloudVoiceScreen);
+const StandardAgentLendScreen = standardSettings(AgentLendScreen);
 const StandardProvidersScreen = standardSettings(ProvidersScreen);
 const StandardSourceControlProviderScreen = standardSettings(SourceControlProviderScreen);
 const StandardIssueTrackerScreen = standardSettings(IssueTrackerScreen);
@@ -192,6 +194,11 @@ export function SettingsTab() {
         name="CloudVoice"
         component={StandardCloudVoiceScreen}
         options={{ title: m(msg("Cloud providers")) }}
+      />
+      <SettingsStack.Screen
+        name="AgentLend"
+        component={StandardAgentLendScreen}
+        options={{ title: m(msg("Agent-Lend")) }}
       />
       <SettingsStack.Screen
         name="Providers"

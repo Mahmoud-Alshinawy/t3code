@@ -1,3 +1,4 @@
+import { isAgentLendInstanceId } from "@t3tools/contracts";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
@@ -161,6 +162,7 @@ function computeModelOptions(
 export function groupByProvider(options: ReadonlyArray<ModelOption>): ReadonlyArray<ProviderGroup> {
   const groups = new Map<string, ProviderGroup & { models: ModelOption[] }>();
   for (const option of options) {
+    if (isAgentLendInstanceId(option.providerKey)) continue;
     const group = groups.get(option.providerKey);
     if (group) group.models.push(option);
     else

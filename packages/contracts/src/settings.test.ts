@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
 import { DEFAULT_READ_ALOUD_SETTINGS } from "./readAloud.ts";
+import { agentLendInstanceIdForLease } from "./agentLend.ts";
 import { type CommandId, ProjectId } from "./baseSchemas.ts";
 import {
   ProviderDriverKind,
@@ -310,6 +311,23 @@ describe("resolveReportedProviderEnabled", () => {
     ).toBe(false);
   });
 
+  it("follows the server's report for a borrowed agent-lend lease missing from settings", () => {
+    const lease = {
+      instanceId: agentLendInstanceIdForLease("lease-1"),
+      driver: "claudeAgent",
+      enabled: true,
+      installed: true,
+      auth: { status: "unknown" },
+    };
+    expect(resolveReportedProviderEnabled(DEFAULT_SERVER_SETTINGS, null, lease)).toBe(true);
+    expect(
+      resolveReportedProviderEnabled(DEFAULT_SERVER_SETTINGS, projectId, {
+        ...lease,
+        enabled: false,
+      }),
+    ).toBe(false);
+  });
+
   it("still honors every off switch for a live legacy Grok", () => {
     const off = (instance: ServerSettings["providerInstances"][ProviderInstanceId]) =>
       resolveReportedProviderEnabled(
@@ -349,6 +367,16 @@ describe("resolveProjectProviderInstanceEnabled", () => {
       },
     };
     expect(resolveProjectProviderInstanceEnabled(settings, projectId, instanceId)).toBe(false);
+  });
+
+  it("treats ephemeral Agent-Lend lease instances as enabled for projects without settings entries", () => {
+    const leaseInstanceId = ProviderInstanceId.make("agentlend_lease-abc");
+    expect(
+      resolveProjectProviderInstanceEnabled(DEFAULT_SERVER_SETTINGS, projectId, leaseInstanceId),
+    ).toBe(true);
+    expect(
+      resolveProjectProviderInstanceEnabled(DEFAULT_SERVER_SETTINGS, null, leaseInstanceId),
+    ).toBe(true);
   });
 });
 

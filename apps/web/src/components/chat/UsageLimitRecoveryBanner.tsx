@@ -37,6 +37,8 @@ type RecoveryProps = {
   resetPassed?: boolean;
   displayPassed?: boolean;
   onChange: (recovery: OrchestrationV2LimitRecoveryUpdate) => Promise<void>;
+  /** Offers a friend's lease when this machine can borrow one. */
+  onBorrowFromFriend?: () => void;
 };
 
 function parseEpochMs(isoDate: string | null): number | null {
@@ -100,6 +102,11 @@ function usageLimitRecoveryBannerItem(
   const recoveryActions = canSchedule ? (
     <RecoveryActions key={`${runId}:${resetAt}`} {...props} />
   ) : null;
+  const borrowAction = props.onBorrowFromFriend ? (
+    <Button size="xs" variant="ghost" onClick={props.onBorrowFromFriend}>
+      <T>Borrow from friend</T>
+    </Button>
+  ) : null;
   const resumesUpcoming = resumes && !displayPassed;
   const shownAt = resumesUpcoming ? displayAt : resetAt;
   const formattedTime = shownAt
@@ -121,7 +128,15 @@ function usageLimitRecoveryBannerItem(
       icon: <GaugeIcon />,
       title: resolve(msg("Usage limit reached")),
       description: resetDescription,
-      actions: recoveryActions,
+      actions:
+        borrowAction === null ? (
+          recoveryActions
+        ) : (
+          <>
+            {recoveryActions}
+            {borrowAction}
+          </>
+        ),
     };
   }
   // OpenAI's partner guidelines specify this ChatGPT notice and its actions.
@@ -146,6 +161,7 @@ function usageLimitRecoveryBannerItem(
         ) : (
           <ChatGptUsageButton size="xs" variant="ghost" />
         )}
+        {borrowAction}
       </>
     ),
   };

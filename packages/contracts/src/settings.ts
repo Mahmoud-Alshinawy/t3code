@@ -62,6 +62,7 @@ import {
   ProviderInstanceId,
   ProviderDriverKind,
 } from "./providerInstance.ts";
+import { isAgentLendInstanceId } from "./agentLend.ts";
 import { PullRequestMergeMethod } from "./pullRequest.ts";
 import {
   CloudSpeechModelId,
@@ -660,6 +661,10 @@ export const ClientSettingsSchema = Schema.Struct({
   // Opt-in TeX typesetting in rendered Markdown. Off keeps math parsing and
   // KaTeX out of the render path entirely.
   mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  // Optional user-assigned nicknames for paired Agent-Lend devices, keyed by device name.
+  agentLendPeerNicknames: Schema.Record(Schema.String, Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 export type ClientSettingsPatch = Partial<ClientSettings>;
@@ -2060,6 +2065,14 @@ export const resolveProjectProviderInstanceEnabled = (
   projectId: ProjectId | null,
   instanceId: ProviderInstanceId,
 ): boolean => {
+  // Ephemeral Agent-Lend lease instances live only in memory and are never persisted in settings.
+  if (isAgentLendInstanceId(instanceId)) {
+    const override =
+      projectId === null
+        ? undefined
+        : settings.projectSettingsOverrides[projectId]?.providerInstances?.[instanceId]?.enabled;
+    return override ?? true;
+  }
   const instanceConfig = Object.hasOwn(settings.providerInstances, instanceId)
     ? settings.providerInstances[instanceId]
     : undefined;
@@ -2105,6 +2118,8 @@ export const resolveReportedProviderEnabled = (
   projectId: ProjectId | null,
   provider: ReportedProvider,
 ): boolean => {
+  // A borrowed lease is an ephemeral instance the server never saves in settings.
+  if (isAgentLendInstanceId(provider.instanceId)) return provider.enabled;
   if (!reportedLegacyGrokStillRuns(provider)) {
     return resolveProjectProviderInstanceEnabled(settings, projectId, provider.instanceId);
   }

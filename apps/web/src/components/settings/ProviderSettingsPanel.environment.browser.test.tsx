@@ -484,4 +484,35 @@ describe("EnvironmentProviderSettings instance removal", () => {
       )
       .toBe(concurrentCheckedAt);
   });
+
+  it("lists Agent-Lend right under Add provider and opens its control center", async () => {
+    await setup();
+    await setProviders([provider()]);
+    await using screen = await render(panel());
+    const list = screen.container.querySelector(".divide-y")!;
+    const children = [...list.children];
+    const addIndex = children.findIndex((child) => child.textContent === "Add provider");
+    const lendIndex = children.findIndex((child) => child.hasAttribute("data-agent-lend-row"));
+    expect(addIndex).toBeGreaterThanOrEqual(0);
+    expect(lendIndex).toBe(addIndex + 1);
+
+    await userEvent.click(page.getByRole("button", { name: "Select Agent-Lend" }));
+    await expect
+      .element(page.getByRole("button", { name: "Select Agent-Lend" }))
+      .toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.container.querySelector("[data-provider-detail] [data-agent-lend-detail]"),
+    ).not.toBeNull();
+  });
+
+  it("opens Agent-Lend when settings search targets it", async () => {
+    await setup();
+    state.searchTargetId = "agent-lend";
+    await setProviders([provider()]);
+    await using screen = await render(panel());
+    await expect
+      .element(page.getByRole("button", { name: "Select Agent-Lend" }))
+      .toHaveAttribute("aria-pressed", "true");
+    expect(screen.container.querySelector("[data-agent-lend-detail]")).not.toBeNull();
+  });
 });

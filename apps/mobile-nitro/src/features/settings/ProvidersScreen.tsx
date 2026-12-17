@@ -1,3 +1,6 @@
+import { useNavigation, type StackNavigationProp } from "nitro-ui-navigation";
+import type { SettingsRoutes } from "../../routes.ts";
+import { isAgentLendInstanceId } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -46,8 +49,10 @@ export function ProvidersScreen() {
         <EnvironmentProviders
           key={target.environmentId}
           target={target}
-          providers={(providersByEnvironment.get(target.environmentId) ?? []).filter((provider) =>
-            isManagedDriverAllowed(target.serverConfig.managedPolicy, provider.driver),
+          providers={(providersByEnvironment.get(target.environmentId) ?? []).filter(
+            (provider) =>
+              !isAgentLendInstanceId(provider.instanceId) &&
+              isManagedDriverAllowed(target.serverConfig.managedPolicy, provider.driver),
           )}
         />
       ))}
@@ -66,6 +71,7 @@ function EnvironmentProviders(props: {
   readonly providers: ReadonlyArray<ServerProvider>;
 }) {
   const m = useMessages();
+  const navigation = useNavigation<StackNavigationProp<SettingsRoutes>>();
   const canManage = useEnvironmentScope(props.target.environmentId, AuthProvidersManageScope);
   const accounts = props.providers.filter(canManageProvider);
   // Claude on an older server has no in-app sign-in; each account is its own instance on a signed-in config folder.
@@ -92,6 +98,13 @@ function EnvironmentProviders(props: {
   }
   return (
     <GroupedSection title={props.target.label}>
+      <ActionRow
+        icon="person.2.fill"
+        title={m(msg("Agent-Lend"))}
+        onPress={() =>
+          navigation.navigate("AgentLend", { environmentId: props.target.environmentId })
+        }
+      />
       {accounts.map((provider) => (
         <ProviderAccount
           key={provider.instanceId}

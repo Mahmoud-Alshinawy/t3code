@@ -47,6 +47,11 @@ import { closeThreadFindIn, openThreadFind, useThreadFindOpen } from "./chat/thr
 import { THREAD_FIND_BAR_RESERVED_HEIGHT } from "./chat/ThreadFindBar";
 import { useUsageLimitRecoveryBannerItem } from "./chat/UsageLimitRecoveryBanner";
 import {
+  hasAgentLendLenderPeer,
+  useAgentLendLeaseBannerItem,
+  useAgentLendState,
+} from "./agentLend/AgentLendLeaseBanner";
+import {
   isThreadEnvironmentLocked,
   resolveDraftHeroState,
   resolveThreadErrorBanner,
@@ -106,6 +111,9 @@ import {
   type ModelSelection,
   type PreviewAnnotationPayload,
   ProviderInstanceId,
+  type ProviderDriverKind,
+  defaultInstanceIdForDriver,
+  isAgentLendInstanceId,
   type ServerProvider,
   type OrchestrationV2ProjectedTurnItem,
   type ScopedThreadRef,
@@ -3132,6 +3140,15 @@ export default function ChatView(props: ChatViewProps) {
     );
     return item ? [item] : [];
   });
+  const openBorrowPickerStable = useStableCallback(() => {
+    composerRef.current?.openModelPicker({ initialTab: "agentLend" });
+  });
+  // Only a stopped run's banner offers to borrow, so the feed opens only then.
+  const { state: agentLendLimitState } = useAgentLendState(
+    environmentId,
+    limitRecoveryRun !== null,
+  );
+  const canBorrowFromFriend = hasAgentLendLenderPeer(agentLendLimitState);
   const limitRecoveryBanner = useUsageLimitRecoveryBannerItem(
     limitRecoveryRun !== null && activeThreadShell !== null
       ? {
@@ -3151,6 +3168,7 @@ export default function ChatView(props: ChatViewProps) {
             });
             if (result._tag === "Failure") throw squashAtomCommandFailure(result);
           },
+          ...(canBorrowFromFriend ? { onBorrowFromFriend: openBorrowPickerStable } : {}),
         }
       : null,
     messages,
@@ -3558,6 +3576,39 @@ export default function ChatView(props: ChatViewProps) {
     setPendingServerThreadStartFromOriginByThreadId,
     scheduleComposerFocus: scheduleComposerFocusStable,
   });
+  // The selection the next send uses: the composer's own pick when it applies, else the thread's.
+  const agentLendSelection =
+    (composerModelSelectionApplies ? composerSelectedModelSelection : null) ??
+    composerThreadModelSelection ??
+    null;
+  const switchToOwnProvider = (driver: ProviderDriverKind | null) => {
+    const fallback =
+      draftDefaultModelSelection ??
+      resolveProjectDefaultProviderModelSelection(
+        providerStatuses,
+        settings,
+        activeThread?.projectId ?? null,
+      );
+    const instanceId =
+      driver !== null ? defaultInstanceIdForDriver(driver) : (fallback?.instanceId ?? null);
+    if (instanceId === null || isAgentLendInstanceId(instanceId)) return;
+    // The model is resolved against the instance, so a borrowed slug falls back to a local one.
+    onProviderModelSelectStable(instanceId, agentLendSelection?.model ?? fallback?.model ?? "");
+  };
+  const switchToOwnProviderStable = useStableCallback(switchToOwnProvider);
+  const agentLendLeaseBanner = useAgentLendLeaseBannerItem(
+    {
+      environmentId,
+      selectedInstanceId: agentLendSelection?.instanceId ?? null,
+      onSwitchToOwnProvider: switchToOwnProviderStable,
+      onOpenBorrowPicker: openBorrowPickerStable,
+    },
+    messages,
+  );
+  const composerBannerStackItems =
+    agentLendLeaseBanner === null
+      ? composerBannerItems
+      : [agentLendLeaseBanner, ...composerBannerItems];
   const { onResume, isResuming } = useComposerResume({
     environmentId,
     routeThreadKey,
@@ -4479,9 +4530,9 @@ export default function ChatView(props: ChatViewProps) {
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                                 scrollToEndShown={showScrollToBottom && !isThreadFindActive}
                                 bannerItems={
-                                  isDraftHeroState || composerBannerItems.length === 0
+                                  isDraftHeroState || composerBannerStackItems.length === 0
                                     ? EMPTY_COMPOSER_BANNER_ITEMS
-                                    : composerBannerItems
+                                    : composerBannerStackItems
                                 }
                                 resumeCompactionTokens={resumeCompactionTokens}
                                 keepFullHistory={keepFullHistory}
@@ -4662,11 +4713,11 @@ export default function ChatView(props: ChatViewProps) {
                           </div>
                         </div>
                       </ComposerSurface.Shell>
-                      {isDraftHeroState && composerBannerItems.length > 0 ? (
+                      {isDraftHeroState && composerBannerStackItems.length > 0 ? (
                         // Out of flow, like the headline, so a notice never moves the centered composer.
                         // Short windows keep the notice in flow so it can use the space above.
                         <div className="absolute inset-x-0 top-full flex flex-col gap-1 pt-4 [@media(max-height:34rem)]:static">
-                          <ComposerBannerStack items={composerBannerItems} detached />
+                          <ComposerBannerStack items={composerBannerStackItems} detached />
                         </div>
                       ) : null}
                     </div>

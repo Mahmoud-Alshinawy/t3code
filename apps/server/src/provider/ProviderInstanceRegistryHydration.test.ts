@@ -1,10 +1,12 @@
 import {
+  agentLendInstanceIdForLease,
   DEFAULT_SERVER_SETTINGS,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
   SecretProviderId,
   SecretProviderKind,
+  type ProviderInstanceConfigMap,
   type ServerSettings,
 } from "@t3tools/contracts";
 import { it as effectIt } from "@effect/vitest";
@@ -13,6 +15,7 @@ import * as Layer from "effect/Layer";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import { describe, expect, it } from "vite-plus/test";
+import * as AgentLendEphemeralInstances from "../agentLend/AgentLendEphemeralInstances.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import {
   deriveProviderInstanceConfigMap,
@@ -107,5 +110,53 @@ describe("layerSettingsWatcher", () => {
         yield* change(yield* settings.updateSettings({ secretProviders: provider("Renamed") }));
         expect(reloads()).toBe(1);
       }).pipe(Effect.scoped, Effect.provide(ServerSettingsService.layerTest())),
+  );
+
+  effectIt.effect(
+    "merges live agent-lend leases over settings and keeps them across settings saves",
+    () =>
+      Effect.gen(function* () {
+        const settings = yield* ServerSettingsService;
+        const ephemeral = yield* AgentLendEphemeralInstances.AgentLendEphemeralInstances;
+        const reconciled = yield* Queue.unbounded<ProviderInstanceConfigMap>();
+        const changes = yield* Queue.unbounded<ServerSettings>();
+        const mutator = Layer.succeed(ProviderInstanceRegistryMutator, {
+          reconcile: (configMap) => Queue.offer(reconciled, configMap),
+          reloadSecrets: () => Effect.void,
+          rebuild: () => Effect.void,
+          applySecret: () => Effect.succeed([]),
+        });
+        yield* Layer.build(
+          layerSettingsWatcher(Stream.fromQueue(changes), yield* settings.getSettings).pipe(
+            Layer.provide(mutator),
+          ),
+        );
+        // Reconciles can repeat the current map, so wait for the one that shows the change.
+        const reconciledWhere = (done: (configMap: ProviderInstanceConfigMap) => boolean) =>
+          Queue.take(reconciled).pipe(Effect.repeat({ until: done }));
+        const leaseId = agentLendInstanceIdForLease("lease-1");
+        const lease = { driver: ProviderDriverKind.make("claudeAgent"), enabled: true };
+
+        yield* ephemeral.put(leaseId, lease);
+        expect((yield* reconciledWhere((map) => leaseId in map))[leaseId]).toEqual(lease);
+        yield* Queue.clear(reconciled);
+
+        yield* Queue.offer(
+          changes,
+          yield* settings.updateSettings({ secretProviders: provider("P") }),
+        );
+        const afterSave = yield* Queue.take(reconciled);
+        expect(afterSave[leaseId]).toEqual(lease);
+        expect(afterSave[ProviderInstanceId.make("codex")]).toBeDefined();
+        expect(Object.keys((yield* settings.getSettings).providerInstances)).not.toContain(leaseId);
+
+        yield* ephemeral.remove(leaseId);
+        yield* reconciledWhere((map) => !(leaseId in map));
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.merge(ServerSettingsService.layerTest(), AgentLendEphemeralInstances.layer),
+        ),
+      ),
   );
 });
