@@ -1,0 +1,110 @@
+name: Fork desktop release
+
+# Unsigned Linux and Windows desktop builds for this fork, published as a
+# GitHub prerelease. The upstream release.yml only runs in pingdotgg/t3code
+# (signing secrets and Blacksmith runners), so forks build here instead.
+# Push a tag such as `fork-v0.1.16-agentlend.1`, or run it by hand.
+
+on:
+  push:
+    tags:
+      - "fork-v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create, for example fork-v0.1.16-agentlend.2"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }}
+    if: github.repository != 'pingdotgg/t3code'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Ubuntu 24.04 is the glibc ceiling scripts/linux-glibc.ts enforces.
+          - label: Linux x64
+            os: ubuntu-24.04
+            script: dist:desktop:linux
+          - label: Windows x64
+            os: windows-latest
+            script: dist:desktop:win:x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      # Same checkout as release-desktop.yml: skip the vendored .repos tree,
+      # whose orphaned gitlinks break actions/checkout's credential cleanup.
+      - name: Checkout
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          set -euo pipefail
+          git init .
+          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git sparse-checkout set --no-cone '/*' '!/.repos/'
+          git -c checkout.workers=0 checkout --detach FETCH_HEAD
+
+      - name: Install Linux build packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libsecret-1-dev pkg-config imagemagick
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+
+      - name: Build desktop app
+        shell: bash
+        run: vp run ${{ matrix.script }}
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            release/*.AppImage
+            release/*.deb
+            release/*.exe
+
+  publish:
+    name: Publish prerelease
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download installers
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "T3 Code with Agent-Lend ($TAG)" \
+            --notes "Unsigned fork build of T3 Code with Agent-Lend, from commit $GITHUB_SHA. Windows will show a SmartScreen warning; choose More info, then Run anyway."
