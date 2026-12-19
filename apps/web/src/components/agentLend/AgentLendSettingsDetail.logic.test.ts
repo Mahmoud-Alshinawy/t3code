@@ -12,7 +12,6 @@ import {
   groupAgentLendPeers,
   mergeBorrowedLeases,
   parseOptionalNumber,
-  splitList,
   usageFraction,
 } from "./AgentLendSettingsDetail.logic";
 
@@ -142,10 +141,6 @@ describe("field helpers", () => {
     expect(parseOptionalNumber("25", { min: 1, max: 99 })).toBe(25);
     expect(parseOptionalNumber("0", { min: 1, max: 99 })).toBe("invalid");
     expect(parseOptionalNumber("abc")).toBe("invalid");
-  });
-
-  it("splits allowlists without blanks or repeats", () => {
-    expect(splitList("a, b,,a\n c")).toEqual(["a", "b", "c"]);
   });
 
   it("formats countdowns and usage fractions", () => {

@@ -1171,6 +1171,7 @@ export function EnvironmentProviderSettings({
                 <AgentLendProviderListRow
                   environmentId={environmentId}
                   selected={agentLendSelected}
+                  readOnly={readOnly || !canManageProviders}
                   onSelect={() => setSelectedInstanceId(AGENT_LEND_SELECTION)}
                 />
               </div>

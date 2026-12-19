@@ -114,7 +114,9 @@ describe("AgentLendSettingsDetail", () => {
       environmentId,
       input: { action: "install" },
     });
-    await expect.element(page.getByRole("button", { name: "Copy SPKI pin" })).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Copy security fingerprint" }))
+      .toBeVisible();
   });
 
   it("shows a fresh invite once and joins with a pasted one", async () => {

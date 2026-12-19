@@ -53,6 +53,7 @@ import { Label } from "../ui/label";
 import { RefreshIcon } from "../ui/refresh-icon";
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
+import { useAtomCommand } from "../../state/use-atom-command";
 import {
   AgentLendCommandsProvider,
   useAgentLendAtomCommands,
@@ -74,11 +75,19 @@ import {
   mergeBorrowedLeases,
   parseOptionalNumber,
   remainingMsUntil,
-  splitList,
   usageFraction,
 } from "./AgentLendSettingsDetail.logic";
 
 const OVERVIEW_POLL_MS = 15_000;
+
+/** Brand names for the OpenCode providers a lease may bill. */
+const OPENCODE_PROVIDER_LABELS: Record<(typeof AGENT_LEND_OPENCODE_PROVIDERS)[number], string> = {
+  openrouter: "OpenRouter",
+  anthropic: "Anthropic",
+  openai: "OpenAI",
+  deepseek: "DeepSeek",
+  opencode: "OpenCode Zen",
+};
 const NO_INPUT = {} as const;
 
 /** The live feed's state for an environment, or null until its first snapshot. */
@@ -100,16 +109,23 @@ function useAgentLendOverview(environmentId: EnvironmentId): AgentLendOverview |
 export function AgentLendProviderListRow({
   environmentId,
   selected,
+  readOnly,
   onSelect,
 }: {
   readonly environmentId: EnvironmentId;
   readonly selected: boolean;
+  readonly readOnly: boolean;
   readonly onSelect: () => void;
 }) {
   const gt = useGT();
+  const registry = useContext(RegistryContext);
   const overview = useAgentLendOverview(environmentId);
-  const live = useAgentLendLiveState(environmentId);
-  const status = agentLendListStatus(overview, live?.activeLeases.length ?? 0);
+  const status = agentLendListStatus(overview, 0);
+  const updateConfig = useAtomCommand(agentLendEnvironment.updateConfig, {
+    reportFailure: false,
+  });
+  const [saving, setSaving] = useState(false);
+  const lenderConfig = overview?.lenderConfig ?? null;
 
   let subtitle: string;
   let dot: "ok" | "warn" | "off" = "off";
@@ -124,17 +140,26 @@ export function AgentLendProviderListRow({
       subtitle = gt`Installed · Not set up`;
       dot = "warn";
       break;
-    case "ready": {
-      const parts: string[] = [];
-      if (status.lending) parts.push(gt`Lending`);
-      if (status.borrowed > 0) parts.push(gt`Borrowing ${{ count: status.borrowed }}`);
-      parts.push(status.peers === 1 ? gt`1 peer` : gt`${{ count: status.peers }} peers`);
-      if (!status.daemonRunning) parts.push(gt`Daemon stopped`);
-      subtitle = parts.join(" · ");
+    case "ready":
+      subtitle = status.daemonRunning ? gt`Running` : gt`Stopped`;
       dot = status.daemonRunning ? "ok" : "warn";
       break;
-    }
   }
+
+  const setLending = async (enabled: boolean) => {
+    setSaving(true);
+    const result = await updateConfig({ environmentId, input: { lender: { enabled } } });
+    setSaving(false);
+    registry.refresh(agentLendEnvironment.overview({ environmentId, input: NO_INPUT }));
+    const failure = commandFailureMessage(result, gt`Agent-Lend did not finish the request.`);
+    if (failure !== null) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not update lending settings`,
+        description: failure,
+      });
+    }
+  };
 
   return (
     <div
@@ -181,6 +206,16 @@ export function AgentLendProviderListRow({
           </span>
         </span>
       </span>
+      {lenderConfig !== null ? (
+        <span className="pointer-events-none relative flex h-5 shrink-0 items-center *:pointer-events-auto">
+          <Switch
+            checked={lenderConfig.enabled}
+            disabled={readOnly || saving}
+            aria-label={gt`Lend to paired friends`}
+            onCheckedChange={(checked) => void setLending(Boolean(checked))}
+          />
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -408,14 +443,29 @@ export function AgentLendControlCenter({
   );
 }
 
-function CopyValue({ value, label }: { readonly value: string; readonly label: string }) {
+/** `f674c9a3…546092bc`: enough of a fingerprint to compare by eye. */
+function shortFingerprint(pin: string): string {
+  const hex = pin.replace(/^sha256:/, "");
+  return hex.length > 20 ? `${hex.slice(0, 8)}…${hex.slice(-8)}` : hex;
+}
+
+function CopyValue({
+  value,
+  display,
+  label,
+}: {
+  readonly value: string;
+  /** What to show when the full value is too long; Copy still copies `value`. */
+  readonly display?: string;
+  readonly label: string;
+}) {
   const gt = useGT();
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     onError: () => toastManager.add({ type: "error", title: gt`Could not copy` }),
   });
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <code className="min-w-0 truncate text-xs text-muted-foreground">{value}</code>
+      <code className="min-w-0 truncate text-xs text-muted-foreground">{display ?? value}</code>
       <Button
         size="xs"
         variant="ghost-muted"
@@ -452,7 +502,15 @@ function DaemonSection({
       install: gt`Could not turn on start at login`,
       uninstall: gt`Could not turn off start at login`,
     } as const;
+    const successes = {
+      start: gt`Daemon started`,
+      stop: gt`Daemon stopped`,
+      restart: gt`Daemon restarted`,
+      install: gt`Agent-Lend now starts at login`,
+      uninstall: gt`Agent-Lend no longer starts at login`,
+    } as const;
     void run(action, () => controlDaemon({ environmentId, input: { action } }), {
+      success: successes[action],
       failureTitle: titles[action],
     });
   };
@@ -494,7 +552,7 @@ function DaemonSection({
                     aria-busy={busy === "restart"}
                     onClick={() => control("restart")}
                   >
-                    <T>Restart</T>
+                    {busy === "restart" ? <T>Restarting…</T> : <T>Restart</T>}
                   </Button>
                   <Button
                     size="xs"
@@ -503,7 +561,7 @@ function DaemonSection({
                     aria-busy={busy === "stop"}
                     onClick={() => control("stop")}
                   >
-                    <T>Stop</T>
+                    {busy === "stop" ? <T>Stopping…</T> : <T>Stop</T>}
                   </Button>
                 </>
               ) : (
@@ -513,7 +571,7 @@ function DaemonSection({
                   aria-busy={busy === "start"}
                   onClick={() => control("start")}
                 >
-                  <T>Start</T>
+                  {busy === "start" ? <T>Starting…</T> : <T>Start</T>}
                 </Button>
               )}
             </div>
@@ -539,9 +597,15 @@ function DaemonSection({
         ) : null}
         {daemon?.spkiPin ? (
           <SettingsRow
-            title={gt`SPKI pin`}
-            description={gt`Friends pin this key when they pair, so nobody can pose as this machine.`}
-            control={<CopyValue value={daemon.spkiPin} label={gt`SPKI pin`} />}
+            title={gt`Security fingerprint`}
+            description={gt`Friends' devices check this when they connect, so no one can pretend to be this computer.`}
+            control={
+              <CopyValue
+                value={daemon.spkiPin}
+                display={shortFingerprint(daemon.spkiPin)}
+                label={gt`security fingerprint`}
+              />
+            }
           />
         ) : null}
         <Collapsible>
@@ -1327,18 +1391,6 @@ function LendingPolicySection({
     <SettingsSection title={gt`Lending policy`} variant="plain">
       <SettingsGroup>
         <SettingsRow
-          title={gt`Lend to paired friends`}
-          description={gt`When off, friends can't start new leases from this machine.`}
-          control={
-            <Switch
-              checked={config.enabled}
-              disabled={disabled}
-              aria-label={gt`Lend to paired friends`}
-              onCheckedChange={(checked) => void save("enabled", { enabled: Boolean(checked) })}
-            />
-          }
-        />
-        <SettingsRow
           title={gt`Display name`}
           description={gt`What friends see in their model picker.`}
           control={
@@ -1427,16 +1479,19 @@ function LendingPolicySection({
           title={gt`OpenCode USD providers`}
           description={gt`Providers a friend's OpenCode lease may bill in dollars against your keys.`}
         >
-          <div className="grid grid-cols-2 gap-2 px-4 pb-3 sm:grid-cols-3">
+          <div className="flex flex-wrap gap-2 px-4 pb-3">
             {AGENT_LEND_OPENCODE_PROVIDERS.map((provider) => (
-              <label key={provider} className="flex items-center justify-between gap-2 text-sm">
-                <code className="text-xs">{provider}</code>
+              <label
+                key={provider}
+                className="flex cursor-pointer items-center gap-2 rounded-md border border-border/60 px-2.5 py-1.5 text-sm text-foreground"
+              >
                 <Switch
                   checked={config.allowedOpenCodeProviders.includes(provider)}
                   disabled={disabled}
-                  aria-label={gt`Allow ${{ provider }}`}
+                  aria-label={gt`Allow ${{ provider: OPENCODE_PROVIDER_LABELS[provider] }}`}
                   onCheckedChange={(checked) => toggleProvider(provider, Boolean(checked))}
                 />
+                {OPENCODE_PROVIDER_LABELS[provider]}
               </label>
             ))}
           </div>
@@ -1470,22 +1525,6 @@ function LendingPolicySection({
               onCheckedChange={(checked) =>
                 void save("allowExperimentalAgents", { allowExperimentalAgents: Boolean(checked) })
               }
-            />
-          }
-        />
-        <SettingsRow
-          title={gt`Allowed models`}
-          description={gt`Comma-separated model ids friends may use. Blank allows every model.`}
-          control={
-            <CommitField
-              value={config.allowedModels.join(", ")}
-              ariaLabel={gt`Allowed models`}
-              placeholder={gt`All models`}
-              disabled={disabled}
-              onCommit={(text) => {
-                void save("allowedModels", { allowedModels: splitList(text) });
-                return true;
-              }}
             />
           }
         />

@@ -59,16 +59,6 @@ export function formatOptionalNumber(value: number | null | undefined): string {
   return value === null || value === undefined ? "" : String(value);
 }
 
-/** Splits a comma or newline separated list, dropping blanks and repeats. */
-export function splitList(text: string): string[] {
-  const seen = new Set<string>();
-  for (const part of text.split(/[,\n]/)) {
-    const trimmed = part.trim();
-    if (trimmed.length > 0) seen.add(trimmed);
-  }
-  return [...seen];
-}
-
 /** `1:05:09`, `4:59` or `0:07` until the deadline; `0:00` once past. */
 export function formatCountdown(remainingMs: number): string {
   const totalSeconds = Math.max(0, Math.floor(remainingMs / 1000));
