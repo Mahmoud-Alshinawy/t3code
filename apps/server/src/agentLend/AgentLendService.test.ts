@@ -140,6 +140,8 @@ const setup = (reply: Reply, options: { readonly installed?: boolean } = {}) =>
         Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner)),
         Layer.provide(Layer.succeed(HostProcess.Environment, { PATH: binDir })),
         Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
+        // Keep the real ~/.local/bin out of the binary lookup.
+        Layer.provide(Layer.succeed(HostProcess.HomeDirectory, binDir)),
         Layer.provide(SecureRandom.layerWebCrypto),
         Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "t3-agent-lend-" })),
       ),

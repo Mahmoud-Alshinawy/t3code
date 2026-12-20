@@ -71,8 +71,23 @@ import {
   record,
 } from "./protocol.ts";
 const BINARY = "agent-lend";
+
+/** The last meaningful npm error lines, for the install failure message. */
+const npmErrorHint = (stderr: string) => {
+  const lines = stderr
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("npm error") && !line.includes("A complete log"))
+    .slice(-3)
+    .map((line) => line.replace(/^npm error\s*/, ""))
+    .filter((line) => line !== "");
+  const text = lines.join(" ").slice(0, 300);
+  return text === "" ? "" : ` ${text}`;
+};
 const API_TIMEOUT = Duration.seconds(20);
 const PROBE_TIMEOUT = Duration.seconds(45);
+// Joining also pairs back the other way, which needs a second round trip.
+const JOIN_TIMEOUT = Duration.seconds(75);
 const DAEMON_TIMEOUT = Duration.seconds(60);
 const INSTALL_TIMEOUT = Duration.minutes(5);
 // The lender answers by hand, so a request may wait a while for approval.
@@ -288,7 +303,21 @@ const make = Effect.gen(function* () {
 
   const publish = (event: AgentLendStreamEvent) => PubSub.publish(events, event);
 
-  const findBinary = resolveCommandPath(BINARY, { env: environment }).pipe(
+  const homeDirectory = yield* HostProcess.HomeDirectory;
+  const hostPlatform = yield* HostProcess.Platform;
+  // npm's global prefix is often root-owned on Linux and macOS, so installs
+  // fall back to ~/.local. A desktop launch may not have ~/.local/bin on
+  // PATH, so look there too.
+  const userPrefix = hostPlatform === "win32" ? undefined : path.join(homeDirectory, ".local");
+  const lookupEnv = (() => {
+    if (userPrefix === undefined) return environment;
+    const userBin = path.join(userPrefix, "bin");
+    const current = environment.PATH ?? "";
+    if (current.split(":").includes(userBin)) return environment;
+    return { ...environment, PATH: current === "" ? userBin : `${current}:${userBin}` };
+  })();
+
+  const findBinary = resolveCommandPath(BINARY, { env: lookupEnv }).pipe(
     Effect.provide(context),
     Effect.map((found) => found ?? undefined),
   );
@@ -323,11 +352,11 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const child = yield* spawner.spawn(ChildProcess.make(command, args));
         const write = Stream.run(Stream.encodeText(Stream.make(stdin ?? "")), child.stdin);
-        const [stdout, , code] = yield* Effect.all(
+        const [stdout, stderr, code] = yield* Effect.all(
           [collectText(child.stdout), collectText(child.stderr), child.exitCode, write],
           { concurrency: "unbounded" },
         );
-        return { stdout, code: Number(code) };
+        return { stdout, stderr, code: Number(code) };
       }),
     ).pipe(
       Effect.mapError((cause) => failWith(operation, "command_failed", { cause })),
@@ -1075,16 +1104,21 @@ const make = Effect.gen(function* () {
         message: "npm is not available on this machine, so agent-lend cannot be installed.",
       });
     }
-    const { code } = yield* runProcess(
-      "installCli",
-      npm,
-      ["install", "-g", BINARY],
-      undefined,
-      INSTALL_TIMEOUT,
-    );
-    if (code !== 0) {
+    const install = (prefixArgs: ReadonlyArray<string>) =>
+      runProcess(
+        "installCli",
+        npm,
+        ["install", "-g", ...prefixArgs, BINARY],
+        undefined,
+        INSTALL_TIMEOUT,
+      );
+    let result = yield* install([]);
+    if (result.code !== 0 && userPrefix !== undefined) {
+      result = yield* install(["--prefix", userPrefix]);
+    }
+    if (result.code !== 0) {
       return yield* failWith("installCli", "command_failed", {
-        message: `npm install -g ${BINARY} failed (exit ${code}).`,
+        message: `npm install -g ${BINARY} failed (exit ${result.code}).${npmErrorHint(result.stderr)}`,
       });
     }
     const overview = yield* getOverview.pipe(
@@ -1128,11 +1162,15 @@ const make = Effect.gen(function* () {
         "joinPeer",
         ["join", "--invite", "-", ...flags({ alias: input.name })],
         input.invite,
+        JOIN_TIMEOUT,
       );
       const peer = yield* decodePeer(peerFields(reply.peer)).pipe(
         Effect.mapError(decodeFailure("joinPeer")),
       );
       yield* getOverview.pipe(Effect.flatMap(publishSnapshot), Effect.ignore);
+      // Load the new friend's agents now so the picker isn't empty or stale
+      // the first time it opens.
+      yield* probePeers({ peerIds: [peer.id] }).pipe(Effect.ignore, Effect.forkIn(serviceScope));
       return peer;
     }),
     updatePeerTrust: Effect.fn("AgentLendService.updatePeerTrust")(function* (input) {

@@ -229,6 +229,9 @@ function AgentLendPeerUsagePanelView(props: {
   const nickname = resolveAgentLendPeerNickname(friend.peer.name, props.nicknames);
   const online = friend.catalog?.online ?? false;
   const agents = friend.catalog?.agents ?? [];
+  // Reachable, but the agent list itself failed (e.g. the lender was still
+  // detecting agents): not the same as sharing nothing.
+  const listFailed = online && agents.length === 0 && Boolean(friend.catalog?.error);
   const choices = agentLendAgentChoices(agents).filter(isAgentLendUsagePanelChoice);
   const hasSharedUsage = choices.some(
     (choice) =>
@@ -277,6 +280,18 @@ function AgentLendPeerUsagePanelView(props: {
             ) : (
               <T context="a friend's machine cannot be reached">Offline</T>
             )}
+          </p>
+        ) : listFailed ? (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {props.refreshing ? (
+              <T>Checking...</T>
+            ) : (
+              <T>Couldn't load their agents yet. Refresh to try again.</T>
+            )}
+          </p>
+        ) : choices.length === 0 ? (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            <T>Nothing to lend right now.</T>
           </p>
         ) : !hasSharedUsage ? (
           <p className="text-xs leading-relaxed text-muted-foreground">
@@ -858,6 +873,8 @@ function FriendRow(props: {
 }) {
   const { friend } = props;
   const online = friend.catalog?.online ?? false;
+  const listFailed =
+    online && (friend.catalog?.agents.length ?? 0) === 0 && Boolean(friend.catalog?.error);
   const choices = agentLendAgentChoices(friend.catalog?.agents ?? []).filter(
     (choice) => props.visibleChoiceKeys === null || props.visibleChoiceKeys.has(choice.key),
   );
@@ -910,7 +927,17 @@ function FriendRow(props: {
         <ul className="mt-0.5 mb-1 ml-4 flex flex-col gap-0.5 border-l border-border/70 pl-2">
           {choices.length === 0 ? (
             <li className="px-2 py-1 text-xs text-muted-foreground">
-              {online ? <T>Nothing to lend right now.</T> : <T>Reconnect to see their agents.</T>}
+              {!online ? (
+                <T>Reconnect to see their agents.</T>
+              ) : listFailed ? (
+                props.refreshing ? (
+                  <T>Checking...</T>
+                ) : (
+                  <T>Couldn't load their agents yet. Refresh to try again.</T>
+                )
+              ) : (
+                <T>Nothing to lend right now.</T>
+              )}
             </li>
           ) : (
             choices.map((choice) => (
