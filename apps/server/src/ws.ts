@@ -4261,6 +4261,7 @@ const layerWsRpc = (
           [WS_METHODS.agentLendRevokeLease]: (input) => agentLend.revokeLease(input),
           [WS_METHODS.agentLendCreateInvite]: (_input) => agentLend.createInvite,
           [WS_METHODS.agentLendJoinPeer]: (input) => agentLend.joinPeer(input),
+          [WS_METHODS.agentLendPairBack]: (input) => agentLend.pairBack(input),
           [WS_METHODS.agentLendUpdatePeerTrust]: (input) => agentLend.updatePeerTrust(input),
           [WS_METHODS.agentLendRemovePeer]: (input) => agentLend.removePeer(input),
           [WS_METHODS.agentLendUpdateConfig]: (input) => agentLend.updateConfig(input),

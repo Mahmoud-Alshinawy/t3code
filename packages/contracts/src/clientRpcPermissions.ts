@@ -117,6 +117,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.agentLendRevokeLease]: AuthProvidersManageScope,
   [WS_METHODS.agentLendCreateInvite]: AuthProvidersManageScope,
   [WS_METHODS.agentLendJoinPeer]: AuthProvidersManageScope,
+  [WS_METHODS.agentLendPairBack]: AuthProvidersManageScope,
   [WS_METHODS.agentLendUpdatePeerTrust]: AuthProvidersManageScope,
   [WS_METHODS.agentLendRemovePeer]: AuthProvidersManageScope,
   [WS_METHODS.agentLendUpdateConfig]: AuthProvidersManageScope,

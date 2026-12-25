@@ -122,13 +122,17 @@ const fakeRegistry = Layer.effect(
   }),
 );
 
-const setup = (reply: Reply, options: { readonly installed?: boolean } = {}) =>
+const setup = (
+  reply: Reply,
+  options: { readonly installed?: boolean; readonly clis?: ReadonlyArray<string> } = {},
+) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const binDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-agent-lend-bin-" });
-    if (options.installed !== false) {
-      const binary = path.join(binDir, "agent-lend");
+    const clis = options.clis ?? ["claude", "codex", "opencode"];
+    for (const cli of options.installed !== false ? ["agent-lend", ...clis] : clis) {
+      const binary = path.join(binDir, cli);
       yield* fileSystem.writeFileString(binary, "#!/bin/sh\n");
       yield* fileSystem.chmod(binary, 0o755);
     }
@@ -200,6 +204,46 @@ describe("AgentLendService", () => {
       expect(yield* Queue.size(spawned)).toBe(0);
       const error = yield* Effect.flip(service.createInvite);
       expect(error).toMatchObject({ _tag: "AgentLendError", reason: "not_installed" });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("refuses to borrow an agent whose CLI is missing before asking the friend", () =>
+    Effect.gen(function* () {
+      const { service, spawned } = yield* setup(reply, { clis: ["claude"] });
+      expect((yield* service.getOverview).missingDrivers).toEqual(["codex", "opencode"]);
+      yield* Queue.take(spawned);
+      const error = yield* Effect.flip(service.requestLease({ peerId: "p1", agent: "codex" }));
+      expect(error).toMatchObject({ reason: "unsupported" });
+      expect(error.message).toContain("Install codex here first");
+      expect(yield* Queue.size(spawned)).toBe(0);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("says why a pairing only works one way and finishes it", () =>
+    Effect.gen(function* () {
+      const { service, spawned } = yield* setup((args) => {
+        const command = args.join(" ");
+        const peer = { id: "p1", name: "Desk", role: "lender" };
+        if (command.startsWith("api join")) {
+          return JSON.stringify({
+            peer,
+            mutual: false,
+            mutual_code: "friend_outdated",
+            mutual_error: "old",
+          });
+        }
+        if (command.startsWith("api peer pair-back")) {
+          return JSON.stringify({ peer, mutual: true });
+        }
+        return reply(args);
+      });
+      expect(yield* service.joinPeer({ invite: "alend1:x" })).toMatchObject({
+        id: "p1",
+        pairing: { mutual: false, reason: "friend_outdated", detail: "old" },
+      });
+      expect(yield* service.pairBack({ peerId: "p1" })).toMatchObject({ mutual: true });
+      const process = yield* nextSpawned(spawned, "api peer pair-back");
+      expect(process.args).toEqual(["api", "peer", "pair-back", "--peer", "p1"]);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 

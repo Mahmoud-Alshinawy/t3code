@@ -148,6 +148,7 @@ function seededRegistry(
       peers: [aliceCatalog.peer, hiddenPeer],
       activeLeases: [],
       borrowedLeaseBook: [],
+      missingDrivers: [],
       pendingApprovals: [],
       doctor: [],
     },

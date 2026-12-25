@@ -41,6 +41,7 @@ import {
   type AgentLendFriend,
   agentLendAgentChoices,
   agentLendAgentLabel,
+  agentLendCliName,
   agentLendFriendMatches,
   agentLendFriends,
   agentLendLeaseMatches,
@@ -147,6 +148,7 @@ function ConnectedAgentLendPickerPane(
         refreshing={probeResult.waiting}
         leases={state?.activeLeases ?? []}
         friends={friends}
+        missingDrivers={state?.overview.missingDrivers ?? []}
         nicknames={nicknames}
         releasingLeaseIds={releasingLeaseIds}
         onReleaseLease={(lease) => void release(lease)}
@@ -448,6 +450,8 @@ export interface AgentLendPickerPaneViewProps extends AgentLendPickerPaneProps {
   readonly refreshing: boolean;
   readonly leases: ReadonlyArray<AgentLendBorrowedLease>;
   readonly friends: ReadonlyArray<AgentLendFriend>;
+  /** Drivers with no CLI on this machine; their agents cannot be borrowed yet. */
+  readonly missingDrivers?: ReadonlyArray<string>;
   readonly nicknames?: Readonly<Record<string, string>>;
   readonly releasingLeaseIds?: ReadonlySet<string>;
   readonly onReleaseLease: ((lease: AgentLendBorrowedLease) => void) | undefined;
@@ -529,9 +533,11 @@ export function AgentLendPickerPaneView({
   };
 
   const lockedReason = (driverKind: ProviderDriverKind) =>
-    props.lockedProvider !== null && props.lockedProvider !== driverKind
-      ? gt`Start a new thread to switch to this agent.`
-      : null;
+    props.missingDrivers?.includes(driverKind)
+      ? gt`Install ${{ agent: agentLendCliName(driverKind) }} on this computer to borrow it`
+      : props.lockedProvider !== null && props.lockedProvider !== driverKind
+        ? gt`Start a new thread to switch to this agent.`
+        : null;
 
   const toggleFriend = (peerId: string) => {
     const willExpand = !expandedPeerIds.has(peerId);

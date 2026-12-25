@@ -299,6 +299,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.agentLendRevokeLease]: "agentLend",
   [WS_METHODS.agentLendCreateInvite]: "agentLend",
   [WS_METHODS.agentLendJoinPeer]: "agentLend",
+  [WS_METHODS.agentLendPairBack]: "agentLend",
   [WS_METHODS.agentLendUpdatePeerTrust]: "agentLend",
   [WS_METHODS.agentLendRemovePeer]: "agentLend",
   [WS_METHODS.agentLendUpdateConfig]: "agentLend",

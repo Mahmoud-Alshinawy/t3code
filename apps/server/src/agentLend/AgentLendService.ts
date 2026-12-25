@@ -17,6 +17,9 @@ import {
   type AgentLendInitInput,
   type AgentLendInstallCliResult,
   type AgentLendJoinPeerInput,
+  type AgentLendJoinPeerResult,
+  type AgentLendMutualPairing,
+  type AgentLendPairBackInput,
   type AgentLendProbePeersInput,
   type AgentLendProbePeersResult,
   type AgentLendReleaseLeaseInput,
@@ -71,6 +74,24 @@ import {
   record,
 } from "./protocol.ts";
 const BINARY = "agent-lend";
+
+/** The CLI each borrowed driver runs. Antigravity is absent: T3 Code fetches it on demand. */
+const DRIVER_CLIS: Readonly<Record<string, string>> = {
+  claudeAgent: "claude",
+  codex: "codex",
+  opencode: "opencode",
+};
+
+const mutualPairing = (reply: Readonly<Record<string, unknown>>): AgentLendMutualPairing => {
+  if (reply.mutual === true) return { mutual: true, reason: null, detail: null };
+  const code = reply.mutual_code;
+  return {
+    mutual: false,
+    reason:
+      code === "not_lending" || code === "friend_outdated" || code === "failed" ? code : "unknown",
+    detail: typeof reply.mutual_error === "string" ? reply.mutual_error : null,
+  };
+};
 
 /** The last meaningful npm error lines, for the install failure message. */
 const npmErrorHint = (stderr: string) => {
@@ -211,6 +232,7 @@ const emptyOverview = (installed: boolean, binaryPath: string | null): AgentLend
   peers: [],
   activeLeases: [],
   borrowedLeaseBook: [],
+  missingDrivers: [],
   pendingApprovals: [],
   doctor: [],
 });
@@ -250,7 +272,11 @@ export class AgentLendService extends Context.Service<
     readonly createInvite: Effect.Effect<AgentLendCreateInviteResult, AgentLendError>;
     readonly joinPeer: (
       input: AgentLendJoinPeerInput,
-    ) => Effect.Effect<AgentLendPeer, AgentLendError>;
+    ) => Effect.Effect<AgentLendJoinPeerResult, AgentLendError>;
+    /** Lets a friend this machine can borrow from borrow back. */
+    readonly pairBack: (
+      input: AgentLendPairBackInput,
+    ) => Effect.Effect<AgentLendMutualPairing, AgentLendError>;
     readonly updatePeerTrust: (
       input: AgentLendUpdatePeerTrustInput,
     ) => Effect.Effect<AgentLendOverview, AgentLendError>;
@@ -320,6 +346,18 @@ const make = Effect.gen(function* () {
   const findBinary = resolveCommandPath(BINARY, { env: lookupEnv }).pipe(
     Effect.provide(context),
     Effect.map((found) => found ?? undefined),
+  );
+
+  const lastMissingDrivers = yield* Ref.make("");
+  /** Drivers a lease could need whose CLI is not on this machine. */
+  const findMissingDrivers = Effect.filter(
+    Object.keys(DRIVER_CLIS),
+    (driver) =>
+      resolveCommandPath(DRIVER_CLIS[driver]!, { env: environment }).pipe(
+        Effect.provide(context),
+        Effect.map((found) => found === null),
+      ),
+    { concurrency: "unbounded" },
   );
 
   const requireBinary = (operation: string) =>
@@ -427,8 +465,11 @@ const make = Effect.gen(function* () {
       }
     }
     yield* Ref.set(resumableProxyIds, proxyBookIds);
+    const missingDrivers = yield* findMissingDrivers;
+    yield* Ref.set(lastMissingDrivers, missingDrivers.join());
     const decoded = yield* decodeOverview({
       ...overviewFields(reply),
+      missingDrivers,
       pendingApprovals: [...(yield* Ref.get(approvals)).values()],
       installed: true,
       binaryPath: binary,
@@ -483,6 +524,13 @@ const make = Effect.gen(function* () {
       : result;
     yield* Ref.set(peerCatalogs, catalogs);
     yield* publish({ _tag: "peersUpdated", peerCatalogs: catalogs });
+    // The probe drops lenders that removed this machine, and an agent may have been installed.
+    const removed = replies.some(
+      (reply) => Array.isArray(reply.peers) && reply.peers.some((peer) => peer?.removed === true),
+    );
+    if (removed || (yield* findMissingDrivers).join() !== (yield* Ref.get(lastMissingDrivers))) {
+      yield* readOverview(true).pipe(Effect.flatMap(publishSnapshot), Effect.ignore);
+    }
     return { peerCatalogs: result };
   });
 
@@ -829,6 +877,18 @@ const make = Effect.gen(function* () {
         };
       }
     }
+    // Refused before the friend is asked. A resumed lease was already granted.
+    const cli = DRIVER_CLIS[agentLendDriverForAgent(input.agent)!];
+    if (input.resumeLeaseId === undefined && cli !== undefined) {
+      if (
+        (yield* resolveCommandPath(cli, { env: environment }).pipe(Effect.provide(context))) ===
+        null
+      ) {
+        return yield* failWith("requestLease", "unsupported", {
+          message: `Borrowed agents run on this computer. Install ${cli} here first, then borrow it.`,
+        });
+      }
+    }
     const binary = yield* requireBinary("requestLease");
     const requestId = input.requestId ?? (yield* random.uuidV4());
     const scope = yield* Scope.fork(serviceScope);
@@ -954,6 +1014,9 @@ const make = Effect.gen(function* () {
           approved: typeof approved === "boolean" ? approved : null,
         });
       }
+      case "peers_changed":
+        // A friend paired with or removed this machine.
+        return yield* readOverview(true).pipe(Effect.flatMap(publishSnapshot), Effect.ignore);
       default:
         return;
     }
@@ -1171,7 +1234,17 @@ const make = Effect.gen(function* () {
       // Load the new friend's agents now so the picker isn't empty or stale
       // the first time it opens.
       yield* probePeers({ peerIds: [peer.id] }).pipe(Effect.ignore, Effect.forkIn(serviceScope));
-      return peer;
+      return { ...peer, pairing: mutualPairing(reply) };
+    }),
+    pairBack: Effect.fn("AgentLendService.pairBack")(function* (input) {
+      const reply = yield* runApi(
+        "pairBack",
+        ["peer", "pair-back", "--peer", input.peerId],
+        undefined,
+        JOIN_TIMEOUT,
+      );
+      yield* getOverview.pipe(Effect.flatMap(publishSnapshot), Effect.ignore);
+      return mutualPairing(reply);
     }),
     updatePeerTrust: Effect.fn("AgentLendService.updatePeerTrust")(function* (input) {
       const rule = input.autoApprove;

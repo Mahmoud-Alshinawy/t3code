@@ -58,8 +58,10 @@ import {
   AgentLendInitInput,
   AgentLendInstallCliResult,
   AgentLendJoinPeerInput,
+  AgentLendJoinPeerResult,
+  AgentLendMutualPairing,
+  AgentLendPairBackInput,
   AgentLendOverview,
-  AgentLendPeer,
   AgentLendProbePeersInput,
   AgentLendProbePeersResult,
   AgentLendReleaseLeaseInput,
@@ -699,6 +701,7 @@ export const WS_METHODS = {
   agentLendRevokeLease: "agentLend.revokeLease",
   agentLendCreateInvite: "agentLend.createInvite",
   agentLendJoinPeer: "agentLend.joinPeer",
+  agentLendPairBack: "agentLend.pairBack",
   agentLendUpdatePeerTrust: "agentLend.updatePeerTrust",
   agentLendRemovePeer: "agentLend.removePeer",
   agentLendUpdateConfig: "agentLend.updateConfig",
@@ -1198,7 +1201,13 @@ const WsAgentLendCreateInviteRpc = Rpc.make(WS_METHODS.agentLendCreateInvite, {
 
 const WsAgentLendJoinPeerRpc = Rpc.make(WS_METHODS.agentLendJoinPeer, {
   payload: AgentLendJoinPeerInput,
-  success: AgentLendPeer,
+  success: AgentLendJoinPeerResult,
+  error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
+});
+
+const WsAgentLendPairBackRpc = Rpc.make(WS_METHODS.agentLendPairBack, {
+  payload: AgentLendPairBackInput,
+  success: AgentLendMutualPairing,
   error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
 });
 
@@ -2955,6 +2964,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsAgentLendRevokeLeaseRpc,
   WsAgentLendCreateInviteRpc,
   WsAgentLendJoinPeerRpc,
+  WsAgentLendPairBackRpc,
   WsAgentLendUpdatePeerTrustRpc,
   WsAgentLendRemovePeerRpc,
   WsAgentLendUpdateConfigRpc,

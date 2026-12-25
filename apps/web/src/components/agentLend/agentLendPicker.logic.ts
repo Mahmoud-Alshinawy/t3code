@@ -142,6 +142,16 @@ export function agentLendAgentChoices(
   });
 }
 
+const CLI_NAMES: Readonly<Record<string, string>> = {
+  claudeAgent: "Claude Code",
+  codex: "Codex",
+  opencode: "OpenCode",
+};
+
+/** The program to install before a driver's agents can be borrowed. */
+export const agentLendCliName = (driverKind: ProviderDriverKind): string =>
+  CLI_NAMES[driverKind] ?? driverKind;
+
 /** A paired lender with what the last probe found there, if anything. */
 export interface AgentLendFriend {
   readonly peer: AgentLendPeer;

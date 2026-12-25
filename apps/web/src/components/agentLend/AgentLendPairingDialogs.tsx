@@ -1,9 +1,10 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { AgentLendMutualPairing, EnvironmentId } from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
 import { useRef, useState } from "react";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useNowSecond } from "../../hooks/useNowSecond";
+import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -23,6 +24,33 @@ import {
   formatCountdown,
   remainingMsUntil,
 } from "./AgentLendSettingsDetail.logic";
+
+/** What to tell the user after pairing: done both ways, or what is left to do. */
+export function useAgentLendPairingToast() {
+  const gt = useGT();
+  return (pairing: AgentLendMutualPairing | undefined, peer: string) => {
+    if (pairing?.mutual) {
+      return {
+        type: "success" as const,
+        title: gt`Paired with ${{ peer }}`,
+        description: gt`You can both borrow from each other.`,
+      };
+    }
+    const description =
+      pairing?.reason === "not_lending"
+        ? gt`They can't borrow from you because Agent-Lend isn't running on this computer. To let them, start it and choose Finish pairing.`
+        : pairing?.reason === "friend_outdated"
+          ? gt`They can't borrow from you yet: their agent-lend is an older version. Update and restart it there, then choose Finish pairing.`
+          : pairing?.reason === "failed" && pairing.detail
+            ? gt`They can't borrow from you yet: ${{ detail: pairing.detail }}. Fix that, then choose Finish pairing.`
+            : gt`They can't borrow from you yet. Update agent-lend on both computers, then choose Finish pairing.`;
+    return {
+      type: "warning" as const,
+      title: gt`You can borrow from ${{ peer }}, but not the other way around`,
+      description,
+    };
+  };
+}
 
 interface ShownInvite {
   readonly invite: string;
@@ -179,6 +207,8 @@ export function AgentLendJoinPeerButton({
 }) {
   const gt = useGT();
   const { joinPeer } = useAgentLendCommands();
+  const pairingToast = useAgentLendPairingToast();
+  const nicknames = useClientSettings((settings) => settings.agentLendPeerNicknames);
   const [open, setOpen] = useState(false);
   const [invite, setInvite] = useState("");
   const [name, setName] = useState("");
@@ -202,14 +232,18 @@ export function AgentLendJoinPeerButton({
     setFailure(null);
     const result = await joinPeer({
       environmentId,
-      input:
-        trimmedName.length > 0
-          ? { invite: trimmedInvite, name: trimmedName }
-          : { invite: trimmedInvite },
+      input: { invite: trimmedInvite },
     });
     setJoining(false);
     if (result._tag === "Success") {
-      toastManager.add({ type: "success", title: gt`Paired with your friend` });
+      // Kept as a nickname: renaming the record itself would split the friend into two rows,
+      // because each direction of the pairing is matched by the device's own name.
+      if (trimmedName.length > 0 && trimmedName !== result.value.name) {
+        void updateClientSettings({
+          agentLendPeerNicknames: { ...nicknames, [result.value.name]: trimmedName },
+        });
+      }
+      toastManager.add(pairingToast(result.value.pairing, trimmedName || result.value.name));
       handleOpenChange(false);
       return;
     }

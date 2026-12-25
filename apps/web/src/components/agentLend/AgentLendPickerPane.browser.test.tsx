@@ -115,6 +115,18 @@ it("disables agents another provider's thread cannot switch to", async () => {
     .toBeDisabled();
 });
 
+it("disables agents whose CLI is missing on this machine", async () => {
+  const props = paneProps({ missingDrivers: ["claudeAgent"] });
+  await using screen = await render(<AgentLendPickerPaneView {...props} />);
+  await screen.getByRole("button", { name: /Alice/, expanded: false }).click();
+  await expect
+    .element(screen.getByRole("button", { name: "Request Claude from Alice" }))
+    .toBeDisabled();
+  await expect
+    .element(screen.getByText("Install Claude Code on this computer to borrow it"))
+    .toBeVisible();
+});
+
 it("sends a machine without Agent-Lend to Settings", async () => {
   const props = paneProps({ installed: false, leases: [], friends: [] });
   await using screen = await render(<AgentLendPickerPaneView {...props} />);

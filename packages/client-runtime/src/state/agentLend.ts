@@ -154,6 +154,15 @@ export function createAgentLendEnvironmentAtoms<R, E>(
           refreshPeers(registry, environmentId),
         ),
     }),
+    pairBack: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:agent-lend:pair-back",
+      tag: WS_METHODS.agentLendPairBack,
+      onSuccess: ({ environmentId }, registry) =>
+        Effect.andThen(
+          refreshOverview(registry, environmentId),
+          refreshPeers(registry, environmentId),
+        ),
+    }),
     updatePeerTrust: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:agent-lend:update-peer-trust",
       tag: WS_METHODS.agentLendUpdatePeerTrust,

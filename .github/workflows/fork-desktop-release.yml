@@ -73,6 +73,17 @@ jobs:
       - name: Setup dependencies
         uses: ./.github/actions/setup-ci-deps
 
+      # T3 Connect (the managed relay phones use away from home) needs its public
+      # address and sign-in identifiers baked in, as release.yml does.
+      - name: Load public relay config
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in T3CODE_CLERK_PUBLISHABLE_KEY T3CODE_CLERK_JWT_TEMPLATE T3CODE_CLERK_CLI_OAUTH_CLIENT_ID T3CODE_RELAY_URL; do
+            line="$(grep -E "^${name}=.+" .env.example | tr -d '\r')"
+            echo "$line" >> "$GITHUB_ENV"
+          done
+
       - name: Build desktop app
         shell: bash
         env:

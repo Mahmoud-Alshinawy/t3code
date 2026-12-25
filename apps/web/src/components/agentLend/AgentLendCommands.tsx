@@ -18,6 +18,7 @@ export interface AgentLendCommands {
   readonly controlDaemon: CommandFn<Environment["controlDaemon"]>;
   readonly createInvite: CommandFn<Environment["createInvite"]>;
   readonly joinPeer: CommandFn<Environment["joinPeer"]>;
+  readonly pairBack: CommandFn<Environment["pairBack"]>;
   readonly updatePeerTrust: CommandFn<Environment["updatePeerTrust"]>;
   readonly removePeer: CommandFn<Environment["removePeer"]>;
   readonly revokeLease: CommandFn<Environment["revokeLease"]>;
@@ -58,6 +59,7 @@ export function useAgentLendAtomCommands(refresh: () => void): AgentLendCommands
     controlDaemon: useAtomCommand(agentLendEnvironment.controlDaemon, QUIET),
     createInvite: useAtomCommand(agentLendEnvironment.createInvite, QUIET),
     joinPeer: useAtomCommand(agentLendEnvironment.joinPeer, QUIET),
+    pairBack: useAtomCommand(agentLendEnvironment.pairBack, QUIET),
     updatePeerTrust: useAtomCommand(agentLendEnvironment.updatePeerTrust, QUIET),
     removePeer: useAtomCommand(agentLendEnvironment.removePeer, QUIET),
     revokeLease: useAtomCommand(agentLendEnvironment.revokeLease, QUIET),

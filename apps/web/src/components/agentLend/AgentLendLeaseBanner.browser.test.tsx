@@ -67,6 +67,7 @@ function overview(overrides: Partial<AgentLendOverview> = {}): AgentLendOverview
     peers: [],
     activeLeases: [],
     borrowedLeaseBook: [],
+    missingDrivers: [],
     pendingApprovals: [],
     doctor: [],
     ...overrides,

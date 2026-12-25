@@ -6,6 +6,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
+import { toastManager } from "../ui/toast";
 import { type AgentLendCommands, AgentLendCommandsProvider } from "./AgentLendCommands";
 import { AgentLendControlCenter } from "./AgentLendSettingsDetail";
 
@@ -20,6 +21,7 @@ function fakeCommands() {
     controlDaemon: answer(),
     createInvite: answer(),
     joinPeer: answer(),
+    pairBack: answer(),
     updatePeerTrust: answer(),
     removePeer: answer(),
     revokeLease: answer(),
@@ -31,6 +33,7 @@ function fakeCommands() {
 }
 
 let commands = fakeCommands();
+const toasts = vi.spyOn(toastManager, "add");
 
 const READY = {
   installed: true,
@@ -124,6 +127,9 @@ describe("AgentLendSettingsDetail", () => {
     commands.createInvite.mockResolvedValue(
       AsyncResult.success({ invite: "al1-secret-invite", expiresAt: null }),
     );
+    commands.joinPeer.mockResolvedValue(
+      AsyncResult.success({ id: "p2", name: "Kims-PC", pairing: { mutual: true } }),
+    );
     await using _screen = await render(detail(overview));
     await userEvent.click(page.getByRole("button", { name: "Create invite" }));
     await expect
@@ -138,8 +144,52 @@ describe("AgentLendSettingsDetail", () => {
     await userEvent.click(page.getByRole("button", { name: "Join", exact: true }));
     expect(commands.joinPeer).toHaveBeenCalledWith({
       environmentId,
-      input: { invite: "al1-from-friend", name: "Kim" },
+      input: { invite: "al1-from-friend" },
     });
+    await expect
+      .poll(() => toasts.mock.calls.at(-1)?.[0])
+      .toMatchObject({ type: "success", description: "You can both borrow from each other." });
+  });
+
+  it("offers to finish a pairing that only works one way", async () => {
+    const overview = await setup({
+      ...READY,
+      activeLeases: [],
+      peers: [{ id: "peer-9", name: "Sam", role: "lender", lan: "192.168.1.20:7777" }],
+    });
+    commands.pairBack.mockResolvedValue(
+      AsyncResult.success({ mutual: false, reason: "friend_outdated", detail: "old" }),
+    );
+    await using _screen = await render(detail(overview));
+    await userEvent.click(page.getByRole("button", { name: "Finish pairing" }));
+    expect(commands.pairBack).toHaveBeenCalledWith({
+      environmentId,
+      input: { peerId: "peer-9" },
+    });
+    await expect
+      .poll(() => toasts.mock.calls.at(-1)?.[0])
+      .toMatchObject({
+        type: "warning",
+        description: expect.stringContaining("their agent-lend is an older version"),
+      });
+  });
+
+  it("removes both directions of a friend, their access first", async () => {
+    const overview = await setup({
+      ...READY,
+      peers: [
+        { id: "as-lender", name: "Sam", role: "lender", spkiPin: "sha256:aa" },
+        { id: "as-borrower", name: "Sam", role: "borrower" },
+      ],
+    });
+    await using _screen = await render(detail(overview));
+    await userEvent.click(page.getByRole("button", { name: "Remove" }));
+    await userEvent.click(page.getByRole("alertdialog").getByRole("button", { name: "Remove" }));
+    await expect.poll(() => commands.removePeer.mock.calls.length).toBe(2);
+    expect(commands.removePeer.mock.calls.map(([call]) => call.input.peerId)).toEqual([
+      "as-borrower",
+      "as-lender",
+    ]);
   });
 
   it("saves an auto-approve rule and confirms peer removal", async () => {

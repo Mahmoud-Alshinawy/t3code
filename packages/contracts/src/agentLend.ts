@@ -272,6 +272,8 @@ export const AgentLendOverview = Schema.Struct({
   borrowedLeaseBook: emptyArrayOf(AgentLendBorrowedLease),
   pendingApprovals: emptyArrayOf(AgentLendPendingApproval),
   doctor: emptyArrayOf(AgentLendDoctorCheck),
+  /** Drivers whose CLI is missing here. A borrowed agent runs on this machine, so it needs one. */
+  missingDrivers: emptyArrayOf(Schema.String),
 });
 export type AgentLendOverview = typeof AgentLendOverview.Type;
 
@@ -360,6 +362,23 @@ export const AgentLendJoinPeerInput = Schema.Struct({
 });
 export type AgentLendJoinPeerInput = typeof AgentLendJoinPeerInput.Type;
 
+/**
+ * Whether a pairing works both ways. `reason` says why the friend cannot borrow back; `unknown`
+ * comes from an agent-lend that predates pairing both ways.
+ */
+export const AgentLendMutualPairing = Schema.Struct({
+  mutual: Schema.Boolean,
+  reason: orNull(Schema.Literals(["not_lending", "friend_outdated", "failed", "unknown"])),
+  detail: orNull(Schema.String),
+});
+export type AgentLendMutualPairing = typeof AgentLendMutualPairing.Type;
+export const AgentLendJoinPeerResult = Schema.Struct({
+  ...AgentLendPeer.fields,
+  pairing: Schema.optionalKey(AgentLendMutualPairing),
+});
+export type AgentLendJoinPeerResult = typeof AgentLendJoinPeerResult.Type;
+export const AgentLendPairBackInput = Schema.Struct({ peerId: TrimmedNonEmptyString });
+export type AgentLendPairBackInput = typeof AgentLendPairBackInput.Type;
 export const AgentLendUpdatePeerTrustInput = Schema.Struct({
   peerId: TrimmedNonEmptyString,
   trusted: Schema.optionalKey(Schema.Boolean),

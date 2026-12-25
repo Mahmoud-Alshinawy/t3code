@@ -60,7 +60,11 @@ import {
   useAgentLendCommands,
 } from "./AgentLendCommands";
 import { AgentLendIcon } from "./AgentLendIcon";
-import { AgentLendCreateInviteButton, AgentLendJoinPeerButton } from "./AgentLendPairingDialogs";
+import {
+  AgentLendCreateInviteButton,
+  AgentLendJoinPeerButton,
+  useAgentLendPairingToast,
+} from "./AgentLendPairingDialogs";
 import { AgentLendPeerTrustDialog } from "./AgentLendPeerTrustDialog";
 import { agentLendPeerDisplayName, resolveAgentLendPeerNickname } from "./agentLendPicker.logic";
 import {
@@ -792,7 +796,7 @@ function PeerRow({
   readonly readOnly: boolean;
 }) {
   const gt = useGT();
-  const { removePeer } = useAgentLendCommands();
+  const { removePeer, pairBack } = useAgentLendCommands();
   const { busy, run } = useBusyAction();
   const nicknames = useClientSettings((settings) => settings.agentLendPeerNicknames);
   const nickname = resolveAgentLendPeerNickname(group.name, nicknames);
@@ -801,6 +805,8 @@ function PeerRow({
   const [nicknameOpen, setNicknameOpen] = useState(false);
   const [nicknameDraft, setNicknameDraft] = useState("");
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [pairingBack, setPairingBack] = useState(false);
+  const pairingToast = useAgentLendPairingToast();
   const primaryBorrower = group.primaryBorrowerPeer;
   // Only target the single verified primary borrower record; never fan out trust across multiple unpinned peer IDs.
   const borrowerPeerIds = primaryBorrower ? [primaryBorrower.id] : [];
@@ -826,11 +832,13 @@ function PeerRow({
     const removed = await run(
       "remove",
       async () => {
-        let lastResult = await removePeer({
-          environmentId,
-          input: { peerId: group.peers[0]!.id },
-        });
-        for (const peer of group.peers.slice(1)) {
+        // Their access first: the lender record's removal is what tells the friend's machine,
+        // which then checks whether it can still borrow from here.
+        const [first, ...rest] = group.peers.toSorted(
+          (a, b) => Number(a.role === "lender") - Number(b.role === "lender"),
+        );
+        let lastResult = await removePeer({ environmentId, input: { peerId: first!.id } });
+        for (const peer of rest) {
           if (lastResult._tag !== "Success") break;
           lastResult = await removePeer({ environmentId, input: { peerId: peer.id } });
         }
@@ -842,6 +850,23 @@ function PeerRow({
       },
     );
     if (removed) setConfirmRemove(false);
+  };
+
+  const oneWayLender =
+    group.borrowerPeers.length === 0 && !group.allRevoked ? group.lenderPeers[0] : undefined;
+  const finishPairing = async (peerId: string) => {
+    setPairingBack(true);
+    const result = await pairBack({ environmentId, input: { peerId } });
+    setPairingBack(false);
+    if (result._tag === "Success") {
+      toastManager.add(pairingToast(result.value, displayName));
+      return;
+    }
+    toastManager.add({
+      type: "error",
+      title: gt`Could not finish pairing with ${{ peer: displayName }}`,
+      description: commandFailureMessage(result, gt`Agent-Lend did not finish the request.`),
+    });
   };
 
   return (
@@ -883,10 +908,21 @@ function PeerRow({
             </code>
           ))}
           <LastSeen iso={group.lastSeenAt} />
+          {oneWayLender ? <T>They can't borrow from you yet</T> : null}
         </span>
       }
       control={
         <div className="flex shrink-0 items-center gap-1.5">
+          {oneWayLender ? (
+            <Button
+              size="xs"
+              disabled={readOnly || pairingBack || busy !== null}
+              aria-busy={pairingBack}
+              onClick={() => void finishPairing(oneWayLender.id)}
+            >
+              <T>Finish pairing</T>
+            </Button>
+          ) : null}
           <Button size="xs" variant="outline" onClick={openNicknameDialog}>
             <T>Nickname</T>
           </Button>
@@ -978,7 +1014,8 @@ function PeerRow({
                 <AlertDialogTitle>{gt`Remove ${{ peer: displayName }}?`}</AlertDialogTitle>
                 <AlertDialogDescription>
                   <T>
-                    This unpairs the friend and ends any lease between you. To pair again, one of
+                    This removes you from each other's friends and ends any lease between you. If
+                    their computer is offline, it catches up once it is back. To pair again, one of
                     you creates a new invite.
                   </T>
                 </AlertDialogDescription>
