@@ -28,6 +28,8 @@ import * as AgentLendEphemeralInstances from "./AgentLendEphemeralInstances.ts";
 import * as AgentLendService from "./AgentLendService.ts";
 
 interface Spawned {
+  readonly command: string;
+  readonly shell: boolean;
   readonly args: ReadonlyArray<string>;
   readonly stdin: Array<string>;
   /** Lines the fake process prints; shutting it down ends the process. */
@@ -43,11 +45,23 @@ const makeFakeSpawner = (reply: Reply) =>
     const spawned = yield* Queue.unbounded<Spawned>();
     const spawner = ChildProcessSpawner.make((command) =>
       Effect.gen(function* () {
-        const { args } = command as unknown as { readonly args: ReadonlyArray<string> };
-        const answer = reply(args);
+        const { args, ...spec } = command as unknown as {
+          readonly command: string;
+          readonly args: ReadonlyArray<string>;
+          readonly options: { readonly shell?: boolean };
+        };
+        // Windows runs the launcher script through node, so skip to agent-lend's own arguments.
+        const answer = reply(args[0]?.endsWith(".js") ? args.slice(1) : args);
         const stdout = yield* Queue.unbounded<string>();
         const exited = yield* Deferred.make<void>();
-        const process: Spawned = { args, stdin: [], stdout, killed: false };
+        const process: Spawned = {
+          command: spec.command,
+          shell: spec.options.shell === true,
+          args,
+          stdin: [],
+          stdout,
+          killed: false,
+        };
         const kill = Effect.sync(() => {
           process.killed = true;
         }).pipe(Effect.andThen(Deferred.succeed(exited, undefined)));
@@ -124,7 +138,11 @@ const fakeRegistry = Layer.effect(
 
 const setup = (
   reply: Reply,
-  options: { readonly installed?: boolean; readonly clis?: ReadonlyArray<string> } = {},
+  options: {
+    readonly installed?: boolean;
+    readonly clis?: ReadonlyArray<string>;
+    readonly platform?: NodeJS.Platform;
+  } = {},
 ) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -132,7 +150,7 @@ const setup = (
     const binDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-agent-lend-bin-" });
     const clis = options.clis ?? ["claude", "codex", "opencode"];
     for (const cli of options.installed !== false ? ["agent-lend", ...clis] : clis) {
-      const binary = path.join(binDir, cli);
+      const binary = path.join(binDir, options.platform === "win32" ? `${cli}.cmd` : cli);
       yield* fileSystem.writeFileString(binary, "#!/bin/sh\n");
       yield* fileSystem.chmod(binary, 0o755);
     }
@@ -142,8 +160,8 @@ const setup = (
         Layer.provideMerge(fakeRegistry),
         Layer.provideMerge(AgentLendEphemeralInstances.layer),
         Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner)),
-        Layer.provide(Layer.succeed(HostProcess.Environment, { PATH: binDir })),
-        Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
+        Layer.provide(Layer.succeed(HostProcess.Environment, { PATH: binDir, PATHEXT: ".cmd" })),
+        Layer.provide(Layer.succeed(HostProcess.Platform, options.platform ?? "linux")),
         // Keep the real ~/.local/bin out of the binary lookup.
         Layer.provide(Layer.succeed(HostProcess.HomeDirectory, binDir)),
         Layer.provide(SecureRandom.layerWebCrypto),
@@ -154,6 +172,7 @@ const setup = (
       service: Context.get(context, AgentLendService.AgentLendService),
       ephemeral: Context.get(context, AgentLendEphemeralInstances.AgentLendEphemeralInstances),
       spawned,
+      binDir,
       stateDir: Context.get(context, ServerConfig.ServerConfig).stateDir,
     };
   });
@@ -365,6 +384,48 @@ describe("AgentLendService", () => {
         },
         borrower: { display_name: "Desk" },
       });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("starts npm's Windows shims without passing agent-lend's arguments to a shell", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { service, spawned, binDir } = yield* setup(reply, {
+        platform: "win32",
+        clis: ["claude", "npm"],
+      });
+      const next = Queue.take(spawned);
+
+      // Without the npm layout, only a shell can start the shim.
+      yield* Effect.ignore(service.getOverview);
+      const shim = yield* next;
+      expect(shim.shell).toBe(true);
+      expect(shim.command).toContain("agent-lend.cmd");
+
+      const script = path.join(binDir, "node_modules", "agent-lend", "bin", "agent-lend.js");
+      yield* fileSystem.makeDirectory(path.dirname(script), { recursive: true });
+      yield* fileSystem.writeFileString(script, "");
+      yield* service.getOverview;
+      const direct = yield* next;
+      expect(direct.shell).toBe(false);
+      expect(direct.args).toEqual([script, "api", "overview"]);
+
+      yield* service.subscribe.pipe(Stream.runDrain, Effect.forkScoped);
+      const watch = yield* next.pipe(
+        Effect.repeat({ until: (process) => process.args.includes("watch") }),
+      );
+      expect(watch).toMatchObject({ shell: false, args: [script, "api", "approvals", "watch"] });
+
+      const hostile = 'p1" & calc & "';
+      yield* service
+        .requestLease({ peerId: hostile, agent: "claude", fiveHourPct: 20, requestId: "r1" })
+        .pipe(Effect.ignore, Effect.forkScoped);
+      const proxy = yield* next.pipe(
+        Effect.repeat({ until: (process) => process.args.includes("proxy-serve") }),
+      );
+      expect(proxy.shell).toBe(false);
+      expect(proxy.args).toContain(hostile);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 

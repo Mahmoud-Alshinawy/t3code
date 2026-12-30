@@ -35,7 +35,7 @@ import {
   type ProviderInstanceConfigMap,
 } from "@t3tools/contracts/providerInstance";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { resolveCommandPath } from "@t3tools/shared/shell";
+import { resolveCommandPath, resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -379,6 +379,37 @@ const make = Effect.gen(function* () {
     );
   };
 
+  /**
+   * npm installs `.cmd` shims on Windows, which only start through a shell.
+   * Friends supply some arguments, so run the script behind the shim instead when it is there.
+   */
+  const makeCommand = Effect.fnUntraced(function* (
+    command: string,
+    args: ReadonlyArray<string>,
+    options?: ChildProcess.CommandOptions,
+  ) {
+    let target = command;
+    if (hostPlatform === "win32" && path.basename(command).toLowerCase() === `${BINARY}.cmd`) {
+      const script = path.join(
+        path.dirname(command),
+        "node_modules",
+        BINARY,
+        "bin",
+        `${BINARY}.js`,
+      );
+      if (yield* fileSystem.exists(script).pipe(Effect.orElseSucceed(() => false))) {
+        target = script;
+      }
+    }
+    const resolved = yield* resolveSpawnCommand(target, args, { env: environment }).pipe(
+      Effect.provide(context),
+    );
+    return ChildProcess.make(resolved.command, resolved.args, {
+      ...options,
+      shell: resolved.shell,
+    });
+  });
+
   /** Runs one command to exit, feeding `stdin` and capturing stdout. Output never leaves this function raw. */
   const runProcess = Effect.fn("AgentLendService.runProcess")(function* (
     operation: string,
@@ -390,7 +421,7 @@ const make = Effect.gen(function* () {
     yield* Effect.annotateCurrentSpan({ "agent_lend.operation": operation });
     return yield* Effect.scoped(
       Effect.gen(function* () {
-        const child = yield* spawner.spawn(ChildProcess.make(command, args));
+        const child = yield* spawner.spawn(yield* makeCommand(command, args));
         const write = Stream.run(Stream.encodeText(Stream.make(stdin ?? "")), child.stdin);
         const [stdout, stderr, code] = yield* Effect.all(
           [collectText(child.stdout), collectText(child.stderr), child.exitCode, write],
@@ -776,7 +807,7 @@ const make = Effect.gen(function* () {
     const run = Effect.scoped(
       Effect.gen(function* () {
         const child = yield* spawner.spawn(
-          ChildProcess.make(binary, ["api", "proxy-serve", ...proxyArgs(input)], {
+          yield* makeCommand(binary, ["api", "proxy-serve", ...proxyArgs(input)], {
             stdin: { stream: "pipe", endOnDone: false },
           }),
         );
@@ -1029,7 +1060,7 @@ const make = Effect.gen(function* () {
     yield* Effect.scoped(
       Effect.gen(function* () {
         const child = yield* spawner
-          .spawn(ChildProcess.make(binary, ["api", "approvals", "watch"]))
+          .spawn(yield* makeCommand(binary, ["api", "approvals", "watch"]))
           .pipe(
             Effect.mapError((cause) => failWith("approvalsWatch", "command_failed", { cause })),
           );
