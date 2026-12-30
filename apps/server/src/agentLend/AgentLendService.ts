@@ -108,6 +108,7 @@ const npmErrorHint = (stderr: string) => {
   return text === "" ? "" : ` ${text}`;
 };
 const API_TIMEOUT = Duration.seconds(20);
+const USAGE_RETRY_DELAY = "4 seconds";
 const PROBE_TIMEOUT = Duration.seconds(45);
 // Joining also pairs back the other way, which needs a second round trip.
 const JOIN_TIMEOUT = Duration.seconds(75);
@@ -539,9 +540,7 @@ const make = Effect.gen(function* () {
       Effect.flatMap(publishSnapshot),
     );
 
-  const probePeers = Effect.fn("AgentLendService.probePeers")(function* (
-    input: AgentLendProbePeersInput,
-  ) {
+  const probeOnce = Effect.fnUntraced(function* (input: AgentLendProbePeersInput) {
     const ids = input.peerIds;
     const replies = yield* Effect.forEach(
       ids?.length ? ids : [undefined],
@@ -565,6 +564,31 @@ const make = Effect.gen(function* () {
       yield* readOverview(true).pipe(Effect.flatMap(publishSnapshot), Effect.ignore);
     }
     return { peerCatalogs: result };
+  });
+
+  /**
+   * A lender answers before its providers report usage, so numbers that were
+   * still loading are read again and reach clients through `peersUpdated`.
+   */
+  const usageRetryPending = yield* Ref.make(false);
+  const probePeers = Effect.fn("AgentLendService.probePeers")(function* (
+    input: AgentLendProbePeersInput,
+  ) {
+    const result = yield* probeOnce(input);
+    const loading = result.peerCatalogs.some((catalog) =>
+      catalog.agents.some(
+        ({ usage }) => usage !== null && usage.fiveHourPct === null && usage.weeklyPct === null,
+      ),
+    );
+    if (loading && !(yield* Ref.getAndSet(usageRetryPending, true))) {
+      yield* Effect.sleep(USAGE_RETRY_DELAY).pipe(
+        Effect.andThen(probeOnce(input)),
+        Effect.ignore,
+        Effect.ensuring(Ref.set(usageRetryPending, false)),
+        Effect.forkIn(serviceScope),
+      );
+    }
+    return result;
   });
 
   const homePathFor = (lease: AgentLendBorrowedLease) =>

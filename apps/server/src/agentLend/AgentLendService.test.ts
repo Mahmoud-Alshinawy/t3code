@@ -21,6 +21,7 @@ import * as Queue from "effect/Queue";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../config.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
@@ -384,6 +385,47 @@ describe("AgentLendService", () => {
         },
         borrower: { display_name: "Desk" },
       });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("reads usage again when a friend answers before its numbers are ready", () =>
+    Effect.gen(function* () {
+      let probes = 0;
+      const { service, spawned } = yield* setup((args) => {
+        if (args.join(" ") !== "api peers probe") return reply(args);
+        probes += 1;
+        const usage = probes === 1 ? { reserve_pct: 25 } : { reserve_pct: 25, five_hour_pct: 7 };
+        return JSON.stringify({
+          peers: [
+            {
+              peer_id: "p1",
+              name: "Desk",
+              online: true,
+              agents: [{ name: "opencode-go", available: true, modes: ["proxy"], usage }],
+            },
+          ],
+        });
+      });
+      const events = yield* Queue.unbounded<AgentLendStreamEvent>();
+      yield* service.subscribe.pipe(
+        Stream.runForEach((event) => Queue.offer(events, event)),
+        Effect.forkScoped,
+      );
+      yield* nextSpawned(spawned, "api approvals watch");
+      const nextCatalogs = Queue.take(events).pipe(
+        Effect.repeat({ until: (event) => event._tag === "peersUpdated" }),
+      );
+
+      yield* service.probePeers({});
+      expect(yield* nextCatalogs).toMatchObject({
+        peerCatalogs: [{ agents: [{ usage: { fiveHourPct: null } }] }],
+      });
+      yield* TestClock.adjust("5 seconds");
+      expect(yield* nextCatalogs).toMatchObject({
+        peerCatalogs: [{ agents: [{ usage: { fiveHourPct: 7 } }] }],
+      });
+      yield* TestClock.adjust("1 minute");
+      expect(probes).toBe(2);
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 

@@ -3,6 +3,7 @@ import type {
   AgentLendBorrowedLease,
   AgentLendBorrowerConfig,
   AgentLendLendableModel,
+  AgentLendPeerCatalog,
 } from "@t3tools/contracts/agentLend";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
@@ -97,6 +98,14 @@ export function AgentLendPickerPane(props: AgentLendPickerPaneProps) {
   return <ConnectedAgentLendPickerPane {...props} environmentId={props.environmentId} />;
 }
 
+/** The feed holds every probe's result, including usage that arrived after the probe answered. */
+function latestPeerCatalogs(
+  feed: ReadonlyArray<AgentLendPeerCatalog> | undefined,
+  probed: ReadonlyArray<AgentLendPeerCatalog> | undefined,
+): ReadonlyArray<AgentLendPeerCatalog> {
+  return feed?.length ? feed : (probed ?? []);
+}
+
 function ConnectedAgentLendPickerPane(
   props: AgentLendPickerPaneProps & { readonly environmentId: EnvironmentId },
 ) {
@@ -117,7 +126,7 @@ function ConnectedAgentLendPickerPane(
   const probed = AsyncResult.getOrElse(probeResult, () => null);
   const friends = agentLendFriends(
     state?.overview.peers ?? [],
-    probed?.peerCatalogs ?? state?.peerCatalogs ?? [],
+    latestPeerCatalogs(state?.peerCatalogs, probed?.peerCatalogs),
   );
 
   const release = async (lease: AgentLendBorrowedLease) => {
@@ -202,7 +211,7 @@ function ConnectedAgentLendPeerUsagePanel(props: {
   const probed = AsyncResult.getOrElse(probeResult, () => null);
   const friends = agentLendFriends(
     state?.overview.peers ?? [],
-    probed?.peerCatalogs ?? state?.peerCatalogs ?? [],
+    latestPeerCatalogs(state?.peerCatalogs, probed?.peerCatalogs),
   );
   const friend = friends.find((candidate) => candidate.peer.id === props.peerId) ?? null;
   return (
