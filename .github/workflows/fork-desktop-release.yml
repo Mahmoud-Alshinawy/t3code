@@ -144,7 +144,7 @@ jobs:
           set -euo pipefail
           gh release create "$TAG" dist/* \
             --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
+            --verify-tag \
             --prerelease \
             --title "T3 Code with Agent-Lend ($TAG)" \
             --notes "Unsigned fork build of T3 Code with Agent-Lend, from commit $GITHUB_SHA. Windows will show a SmartScreen warning; choose More info, then Run anyway."
