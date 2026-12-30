@@ -3,7 +3,7 @@ import {
   ProviderInstanceEnvironmentVariableName,
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
 import * as Schema from "effect/Schema";
 
 /** What `agent-lend api proxy-serve` hands over once its proxy for a lease is listening. */

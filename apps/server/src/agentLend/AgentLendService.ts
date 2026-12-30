@@ -7,7 +7,6 @@ import {
   AgentLendPeer,
   AgentLendPeerCatalog,
   AgentLendPendingApproval,
-  ProviderDriverKind,
   type AgentLendAnswerApprovalInput,
   type AgentLendBorrowedLease,
   type AgentLendCancelLeaseRequestInput,
@@ -30,8 +29,11 @@ import {
   type AgentLendStreamEvent,
   type AgentLendUpdateConfigInput,
   type AgentLendUpdatePeerTrustInput,
+} from "@t3tools/contracts/agentLend";
+import {
+  ProviderDriverKind,
   type ProviderInstanceConfigMap,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveCommandPath } from "@t3tools/shared/shell";
 import * as Clock from "effect/Clock";

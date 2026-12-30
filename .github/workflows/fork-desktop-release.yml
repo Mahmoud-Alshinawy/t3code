@@ -84,6 +84,16 @@ jobs:
             echo "$line" >> "$GITHUB_ENV"
           done
 
+      # T3's source keeps the previous version number until its release sets it.
+      - name: Set version from the tag
+        shell: bash
+        env:
+          TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^fork-v([0-9]+\.[0-9]+\.[0-9]+)-agentlend\.[0-9]+$ ]] || { echo "Unexpected tag: $TAG"; exit 1; }
+          node scripts/update-release-package-versions.ts "${BASH_REMATCH[1]}"
+
       - name: Build desktop app
         shell: bash
         env:

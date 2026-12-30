@@ -1,4 +1,4 @@
-import { RunId } from "@t3tools/contracts";
+import { RunId } from "@t3tools/contracts/baseSchemas";
 import { CHATGPT_USAGE_LIMIT_CODE } from "@t3tools/shared/usageLimits";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -14,6 +14,7 @@ function Harness(props: { errorCode: string | null; onBorrowFromFriend?: () => v
     stoppedAt: "2026-12-17T00:00:00.000Z",
     settled: false,
     requestPending: false,
+    isRetry: false,
     snoozedUntil: null,
     recovery: null,
     timestampFormat: "locale",

@@ -3,13 +3,12 @@ import type {
   AgentLendBorrowedLease,
   AgentLendBorrowerConfig,
   AgentLendLendableModel,
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentLend";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { formatDuration, formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { useNavigate } from "@tanstack/react-router";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { type KeyboardEvent, type RefObject, useContext, useState } from "react";

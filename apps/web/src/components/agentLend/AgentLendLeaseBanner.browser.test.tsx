@@ -1,12 +1,8 @@
 import "~/index.css";
 
 import type { AgentLendState } from "@t3tools/client-runtime/state/agent-lend";
-import {
-  type AgentLendBorrowedLease,
-  type AgentLendOverview,
-  ProviderDriverKind,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+import type { AgentLendBorrowedLease, AgentLendOverview } from "@t3tools/contracts/agentLend";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

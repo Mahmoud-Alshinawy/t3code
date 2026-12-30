@@ -7,8 +7,8 @@ import type {
   AgentLendPeer,
   AgentLendPendingApproval,
   AgentLendUpdateConfigInput,
-  EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentLend";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { ChevronDownIcon } from "lucide-react";
@@ -170,7 +170,7 @@ export function AgentLendProviderListRow({
       data-slot="settings-row"
       data-agent-lend-row
       className={cn(
-        "group relative flex min-h-14 items-center gap-3 px-3 py-3 transition-colors sm:px-4",
+        "group relative flex w-56 shrink-0 items-center gap-2 rounded-lg px-2 py-1.5 transition-colors @min-[48rem]/providers:w-full",
         selected
           ? "bg-foreground/[0.06] forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
           : "hover:bg-muted/25",
@@ -183,7 +183,9 @@ export function AgentLendProviderListRow({
         aria-label={gt`Select Agent-Lend`}
         aria-pressed={selected}
       />
-      <AgentLendIcon className="pointer-events-none size-4 shrink-0 text-foreground" />
+      <span className="pointer-events-none flex w-8 shrink-0 justify-center">
+        <AgentLendIcon className="size-4 text-foreground" />
+      </span>
       <span className="pointer-events-none min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate text-sm font-medium text-foreground">

@@ -3,8 +3,8 @@ import type {
   AgentLendCancelLeaseRequestInput,
   AgentLendRequestLeaseInput,
   AgentLendRequestLeaseResult,
-  EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentLend";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   type AtomCommandResult,
   squashAtomCommandFailure,

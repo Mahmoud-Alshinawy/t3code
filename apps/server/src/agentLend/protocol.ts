@@ -1,4 +1,7 @@
-import type { AgentLendRequestLeaseInput, AgentLendUpdateConfigInput } from "@t3tools/contracts";
+import type {
+  AgentLendRequestLeaseInput,
+  AgentLendUpdateConfigInput,
+} from "@t3tools/contracts/agentLend";
 
 type Json = Record<string, unknown>;
 export const record = (value: unknown): Json =>

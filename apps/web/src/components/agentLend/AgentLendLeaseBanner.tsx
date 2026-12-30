@@ -1,15 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { AgentLendState } from "@t3tools/client-runtime/state/agent-lend";
 import { minuteTick } from "@t3tools/client-runtime/clock";
-import {
-  type AgentLendBorrowedLease,
-  type EnvironmentId,
-  isAgentLendInstanceId,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
+import { type AgentLendBorrowedLease, isAgentLendInstanceId } from "@t3tools/contracts/agentLend";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, T, useMessages } from "gt-react";
 import { useSyncExternalStore } from "react";
 

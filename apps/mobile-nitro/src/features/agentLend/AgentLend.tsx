@@ -5,14 +5,11 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthOrchestrationOperateScope,
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type ModelSelection,
-  type AgentLendLendableAgent,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { AgentLendLendableAgent } from "@t3tools/contracts/agentLend";
+import { AuthOrchestrationOperateScope, AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-i18n";
 import { useRoute } from "nitro-ui-navigation";
 import { useState, useSyncExternalStore } from "react";

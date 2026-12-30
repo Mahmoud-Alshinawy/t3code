@@ -1,4 +1,5 @@
-import type { AgentLendPeer, AgentLendPeerAutoApprove, EnvironmentId } from "@t3tools/contracts";
+import type { AgentLendPeer, AgentLendPeerAutoApprove } from "@t3tools/contracts/agentLend";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
 

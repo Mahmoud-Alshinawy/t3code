@@ -1,12 +1,8 @@
-import {
-  type AgentLendBorrowerConfig,
-  ANTIGRAVITY_DEFAULT_MODEL,
-  isAgentLendInstanceId,
-  type ProviderInstanceId,
-  type EnvironmentId,
-  type ProviderDriverKind,
-  type ResolvedKeybindingsConfig,
-} from "@t3tools/contracts";
+import { type AgentLendBorrowerConfig, isAgentLendInstanceId } from "@t3tools/contracts/agentLend";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
+import type { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { RegistryContext } from "@effect/atom-react";
 import { T, useGT, plural, part } from "gt-react";
 import {
@@ -563,7 +559,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         >
           {props.effortColumn ? (
             <DockedPickerContext value={{ modelLabel: triggerTitle }}>
-              <div className="flex max-h-(--available-height) flex-col">
+              <div className="flex max-h-(--available-height) max-w-(--available-width) flex-col">
                 {picker}
                 {props.footer}
               </div>

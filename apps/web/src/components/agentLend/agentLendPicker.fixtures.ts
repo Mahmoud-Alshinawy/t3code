@@ -4,8 +4,8 @@ import {
   type AgentLendPeer,
   type AgentLendPeerCatalog,
   agentLendInstanceIdForLease,
-  ProviderDriverKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentLend";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 
 export function makePeer(overrides: Partial<AgentLendPeer> = {}): AgentLendPeer {
   return {

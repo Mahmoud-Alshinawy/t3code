@@ -1,4 +1,5 @@
-import type { AgentLendMutualPairing, EnvironmentId } from "@t3tools/contracts";
+import type { AgentLendMutualPairing } from "@t3tools/contracts/agentLend";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, Var } from "gt-react";
 import { useRef, useState } from "react";
 

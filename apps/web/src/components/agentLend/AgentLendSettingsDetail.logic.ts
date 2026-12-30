@@ -3,7 +3,7 @@ import type {
   AgentLendBorrowedLeaseRecord,
   AgentLendOverview,
   AgentLendPeer,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentLend";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
