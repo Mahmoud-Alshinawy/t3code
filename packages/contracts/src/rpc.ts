@@ -70,6 +70,7 @@ import {
   AgentLendRequestLeaseResult,
   AgentLendRevokeLeaseInput,
   AgentLendStreamEvent,
+  AgentLendSubscribeInput,
   AgentLendUpdateConfigInput,
   AgentLendUpdatePeerTrustInput,
 } from "./agentLend.ts";
@@ -1183,7 +1184,7 @@ const WsAgentLendProbePeersRpc = Rpc.make(WS_METHODS.agentLendProbePeers, {
 });
 
 const WsAgentLendSubscribeRpc = Rpc.make(WS_METHODS.agentLendSubscribe, {
-  payload: Schema.Struct({}),
+  payload: AgentLendSubscribeInput,
   success: AgentLendStreamEvent,
   error: Schema.Union([AgentLendError, EnvironmentAuthorizationError]),
   stream: true,

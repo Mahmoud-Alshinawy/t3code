@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { secondTick } from "@t3tools/client-runtime/clock";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -6,9 +7,11 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { AgentLendPendingApproval } from "@t3tools/contracts/agentLend";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import { msg, T, useMessages, Var } from "gt-react";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import type { MessageResolver } from "~/i18n/messages";
@@ -16,6 +19,7 @@ import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { useClientSettings } from "../../hooks/useSettings";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { agentLendEnvironment } from "../../state/agentLend";
+import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { DialogWindow } from "../DialogWindow";
 import {
@@ -30,7 +34,7 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { AgentLendIcon } from "./AgentLendIcon";
-import { agentLendAgentLabel, useAgentLendState } from "./AgentLendLeaseBanner";
+import { agentLendAgentLabel } from "./AgentLendLeaseBanner";
 import { agentLendPeerDisplayName } from "./agentLendPicker.logic";
 
 /** Labels for what a peer asks to borrow: the agent, then each cap it asked for. */
@@ -119,12 +123,16 @@ function notifyApproval(
 /** Peers' requests to borrow from this machine, asked one at a time wherever the user works. */
 export function AgentLendApprovalHost() {
   const environmentId = usePrimaryEnvironmentId();
-  if (environmentId === null) return null;
+  const canAnswer = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  if (environmentId === null || !canAnswer) return null;
   return <AgentLendApprovalDialog key={environmentId} environmentId={environmentId} />;
 }
 
 function AgentLendApprovalDialog({ environmentId }: { readonly environmentId: EnvironmentId }) {
-  const { state } = useAgentLendState(environmentId, true);
+  const state = AsyncResult.getOrElse(
+    useAtomValue(agentLendEnvironment.approverState(environmentId)),
+    () => null,
+  );
   const answerApproval = useAtomCommand(agentLendEnvironment.answerApproval, {
     reportFailure: false,
   });

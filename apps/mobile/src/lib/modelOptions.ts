@@ -1,3 +1,4 @@
+import { isAgentLendInstanceId } from "@t3tools/contracts/agentLend";
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
@@ -179,6 +180,17 @@ export function findSelectedModel(
   );
 }
 
+/** The user picks what replaces a borrowed session that ended, so their own account is not used. */
+function isEndedBorrowedSession(
+  selection: ModelSelection,
+  provider: T3ServerConfig["providers"][number] | undefined,
+) {
+  return (
+    isAgentLendInstanceId(selection.instanceId) &&
+    (provider === undefined || provider.availability === "unavailable")
+  );
+}
+
 /** Require explicit projectId or null so omissions cannot bypass project provider disablement. */
 export function isModelSelectionUnavailable(
   config: T3ServerConfig | null | undefined,
@@ -191,6 +203,9 @@ export function isModelSelectionUnavailable(
   const provider = config.providers.find(
     (candidate) => candidate.instanceId === selection.instanceId,
   );
+  if (isEndedBorrowedSession(selection, provider)) {
+    return true;
+  }
   if (isDisabledForProject(config, provider, selection.instanceId, projectId)) {
     return true;
   }
@@ -234,6 +249,12 @@ export function describeUnavailableModelSelection(
       ),
     };
   }
+  if (isEndedBorrowedSession(selection, provider)) {
+    return {
+      title: m(msg("Borrowed session ended")),
+      detail: m(msg("Choose another model to continue.")),
+    };
+  }
   return isDisabledForProject(config, provider, selection.instanceId, projectId)
     ? {
         title: m(msg("Model turned off for this project")),
@@ -260,6 +281,7 @@ export function resolveSelectableModelSelection(
   );
   const driver =
     provider?.driver ?? config.settings?.providerInstances[selection.instanceId]?.driver;
+  if (isEndedBorrowedSession(selection, provider)) return selection;
   // The new-thread picker never lists a hidden model, so a remembered one is stale.
   const model = findSelectedModel(provider, selection.model);
   if (
@@ -292,6 +314,7 @@ export function resolveDefaultableModelSelection(
     return usable;
   }
   const provider = config.providers.find((candidate) => candidate.instanceId === usable.instanceId);
+  if (isEndedBorrowedSession(usable, provider)) return null;
   const model = provider?.models.find((candidate) => candidate.slug === usable.model);
   return provider?.driver !== "antigravity" && model?.isLegacy === true ? null : usable;
 }

@@ -2,6 +2,7 @@ import { isProviderCheckPending } from "@t3tools/client-runtime/state/provider-i
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { deriveThreadTitleSeed } from "@t3tools/client-runtime/operations";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
+import { isAgentLendInstanceId } from "@t3tools/contracts/agentLend";
 import { mSource, getMessages, msg, plural, part } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 import type { AssetCreateUrlInput, AssetCreateUrlResult } from "@t3tools/contracts/assets";
@@ -595,18 +596,21 @@ export function resolveComposerProviderSelection(input: {
       (!requiresExactInstance || entry.instanceId === input.lockedInstanceId),
   );
   const selectedProviderEntry =
-    input.candidateInstanceIds
-      .map((candidate) =>
-        compatibleEntries.find(
-          (entry) => entry.instanceId === candidate && entry.enabled && entry.isAvailable,
-        ),
-      )
-      .find((entry) => entry !== undefined) ??
-    resolveSelectableProviderInstanceEntry(
-      compatibleEntries.filter((entry) => entry.driverKind === requestedDriverKind),
-      undefined,
-    ) ??
-    resolveSelectableProviderInstanceEntry(compatibleEntries, undefined);
+    requestedInstanceId != null && isAgentLendInstanceId(requestedInstanceId)
+      ? // Only the user may move a borrowed thread onto their own account.
+        resolveSelectableProviderInstanceEntry(compatibleEntries, requestedInstanceId)
+      : (input.candidateInstanceIds
+          .map((candidate) =>
+            compatibleEntries.find(
+              (entry) => entry.instanceId === candidate && entry.enabled && entry.isAvailable,
+            ),
+          )
+          .find((entry) => entry !== undefined) ??
+        resolveSelectableProviderInstanceEntry(
+          compatibleEntries.filter((entry) => entry.driverKind === requestedDriverKind),
+          undefined,
+        ) ??
+        resolveSelectableProviderInstanceEntry(compatibleEntries, undefined));
   const unavailableProviderInstanceId = selectedProviderEntry
     ? undefined
     : input.lockedProvider
@@ -619,6 +623,18 @@ export function resolveComposerProviderSelection(input: {
     lockedContinuationGroupKey,
     unavailableProviderInstanceId,
   };
+}
+
+/** The first of `instanceIds` that is a borrowed session no longer running here. */
+export function endedBorrowedInstanceId(
+  entries: ReadonlyArray<ProviderInstanceEntry>,
+  instanceIds: ReadonlyArray<ProviderInstanceId>,
+): ProviderInstanceId | undefined {
+  return instanceIds.find(
+    (instanceId) =>
+      isAgentLendInstanceId(instanceId) &&
+      resolveSelectableProviderInstanceEntry(entries, instanceId) === undefined,
+  );
 }
 
 export function getAntigravitySendBlockReason(
@@ -984,13 +1000,13 @@ export function deriveLockedProvider(input: {
   if (sessionProvider && isProviderDriverKind(sessionProvider)) {
     return sessionProvider;
   }
-  // Missing catalog entries must not switch a started thread's driver.
-  const threadProvider =
-    input.providers.find((provider) => provider.instanceId === input.threadProvider)?.driver ??
-    input.threadProvider;
-  const selectedProvider =
-    input.providers.find((provider) => provider.instanceId === input.selectedProvider)?.driver ??
-    input.selectedProvider;
+  // Missing catalog entries must not switch a started thread's driver. An ended borrowed session
+  // names no driver, and must not keep the user from choosing another provider.
+  const driverOf = (instanceId: string | null) =>
+    input.providers.find((provider) => provider.instanceId === instanceId)?.driver ??
+    (instanceId !== null && isAgentLendInstanceId(instanceId) ? null : instanceId);
+  const threadProvider = driverOf(input.threadProvider);
+  const selectedProvider = driverOf(input.selectedProvider);
   const narrowedThreadProvider =
     threadProvider && isProviderDriverKind(threadProvider) ? threadProvider : null;
   const narrowedSelectedProvider =

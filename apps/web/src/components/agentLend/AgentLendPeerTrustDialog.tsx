@@ -47,7 +47,6 @@ function draftFromRule(rule: AgentLendPeerAutoApprove | null): TrustDraft {
 /** Builds the rule to save, or the name of the first field that does not parse. */
 function buildAutoApproveRule(
   draft: TrustDraft,
-  previous: AgentLendPeerAutoApprove | null,
 ):
   | { readonly ok: true; readonly rule: AgentLendPeerAutoApprove }
   | { readonly ok: false; readonly field: keyof TrustDraft } {
@@ -67,7 +66,6 @@ function buildAutoApproveRule(
       maxFiveHourPct,
       maxWeeklyPct,
       maxUsd,
-      ...(previous?.maxTurns === undefined ? {} : { maxTurns: previous.maxTurns }),
       allowedAgents: [...draft.allowedAgents],
     },
   };
@@ -158,7 +156,7 @@ function PeerTrustForm({
   };
 
   const save = async () => {
-    const built = buildAutoApproveRule(draft, peer.autoApprove);
+    const built = buildAutoApproveRule(draft);
     if (!built.ok) {
       setInvalidField(built.field);
       return;

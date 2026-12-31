@@ -16,6 +16,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Sink from "effect/Sink";
@@ -41,7 +42,7 @@ interface Spawned {
 type Reply = (args: ReadonlyArray<string>) => string | "stream";
 
 /** A spawner whose `agent-lend` answers from `reply`; `"stream"` keeps it running on a queue. */
-const makeFakeSpawner = (reply: Reply) =>
+const makeFakeSpawner = (reply: Reply, brokenPipe = false) =>
   Effect.gen(function* () {
     const spawned = yield* Queue.unbounded<Spawned>();
     const spawner = ChildProcessSpawner.make((command) =>
@@ -83,17 +84,21 @@ const makeFakeSpawner = (reply: Reply) =>
           isRunning: Effect.succeed(true),
           kill: () => kill.pipe(Effect.asVoid),
           unref: Effect.succeed(Effect.void),
-          stdin: Sink.forEach((chunk: Uint8Array) =>
-            Effect.gen(function* () {
-              const line = new TextDecoder().decode(chunk);
-              process.stdin.push(line);
-              if (line === '{"cmd":"release"}\n')
-                yield* Queue.offer(
-                  stdout,
-                  JSON.stringify({ type: "ended", reason: "released by borrower" }),
-                );
-            }),
-          ),
+          stdin: brokenPipe
+            ? Sink.fail(
+                PlatformError.systemError({ _tag: "Unknown", module: "Stream", method: "write" }),
+              )
+            : Sink.forEach((chunk: Uint8Array) =>
+                Effect.gen(function* () {
+                  const line = new TextDecoder().decode(chunk);
+                  process.stdin.push(line);
+                  if (line === '{"cmd":"release"}\n')
+                    yield* Queue.offer(
+                      stdout,
+                      JSON.stringify({ type: "ended", reason: "released by borrower" }),
+                    );
+                }),
+              ),
           stdout: Stream.encodeText(lines.pipe(Stream.map((line) => `${line}\n`))),
           stderr: Stream.empty,
           all: Stream.empty,
@@ -143,6 +148,8 @@ const setup = (
     readonly installed?: boolean;
     readonly clis?: ReadonlyArray<string>;
     readonly platform?: NodeJS.Platform;
+    /** Every process has closed its stdin, like one that exits without reading it. */
+    readonly brokenPipe?: boolean;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -155,7 +162,7 @@ const setup = (
       yield* fileSystem.writeFileString(binary, "#!/bin/sh\n");
       yield* fileSystem.chmod(binary, 0o755);
     }
-    const { spawner, spawned } = yield* makeFakeSpawner(reply);
+    const { spawner, spawned } = yield* makeFakeSpawner(reply, options.brokenPipe);
     const context = yield* Layer.build(
       AgentLendService.layer.pipe(
         Layer.provideMerge(fakeRegistry),
@@ -214,6 +221,11 @@ const reply: Reply = (args) => {
   }
   return JSON.stringify({ ok: true });
 };
+
+const pendingApprovalLine = JSON.stringify({
+  type: "pending",
+  approval: { id: "a1", peer_id: "p1", peer_name: "Desk", agent: "codex" },
+});
 
 describe("AgentLendService", () => {
   it.effect("reports agent-lend as not installed without spawning anything", () =>
@@ -388,13 +400,15 @@ describe("AgentLendService", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("reads usage again when a friend answers before its numbers are ready", () =>
+  it.effect("reads usage again until a friend's numbers arrive, while someone is subscribed", () =>
     Effect.gen(function* () {
-      let probes = 0;
-      const { service, spawned } = yield* setup((args) => {
-        if (args.join(" ") !== "api peers probe") return reply(args);
-        probes += 1;
-        const usage = probes === 1 ? { reserve_pct: 25 } : { reserve_pct: 25, five_hour_pct: 7 };
+      const probes: Array<string> = [];
+      let ready = false;
+      const { service } = yield* setup((args) => {
+        const command = args.join(" ");
+        if (!command.startsWith("api peers probe")) return reply(args);
+        probes.push(command);
+        const usage = ready ? { reserve_pct: 25, five_hour_pct: 7 } : { reserve_pct: 25 };
         return JSON.stringify({
           peers: [
             {
@@ -407,25 +421,145 @@ describe("AgentLendService", () => {
         });
       });
       const events = yield* Queue.unbounded<AgentLendStreamEvent>();
-      yield* service.subscribe.pipe(
-        Stream.runForEach((event) => Queue.offer(events, event)),
-        Effect.forkScoped,
-      );
-      yield* nextSpawned(spawned, "api approvals watch");
       const nextCatalogs = Queue.take(events).pipe(
         Effect.repeat({ until: (event) => event._tag === "peersUpdated" }),
       );
+      const subscription = yield* service.subscribe({ showsApprovals: false }).pipe(
+        Stream.runForEach((event) => Queue.offer(events, event)),
+        Effect.forkScoped,
+      );
+      yield* Queue.take(events);
 
       yield* service.probePeers({});
-      expect(yield* nextCatalogs).toMatchObject({
-        peerCatalogs: [{ agents: [{ usage: { fiveHourPct: null } }] }],
-      });
-      yield* TestClock.adjust("5 seconds");
+      // Asking again while numbers are awaited must not start a second round of retries.
+      yield* service.probePeers({});
+      yield* nextCatalogs;
+      yield* nextCatalogs;
+      for (const [seconds, count] of [
+        [6, 3],
+        [8, 4],
+        [10, 5],
+        [14, 6],
+        [18, 7],
+      ] as const) {
+        yield* TestClock.adjust(`${seconds} seconds`);
+        yield* nextCatalogs;
+        expect(probes.length).toBe(count);
+      }
+      expect(probes.at(-1)).toBe("api peers probe --peer p1");
+      ready = true;
+      yield* TestClock.adjust("20 seconds");
       expect(yield* nextCatalogs).toMatchObject({
         peerCatalogs: [{ agents: [{ usage: { fiveHourPct: 7 } }] }],
       });
-      yield* TestClock.adjust("1 minute");
-      expect(probes).toBe(2);
+
+      // Numbers that arrive end the retries early.
+      ready = false;
+      yield* service.probePeers({});
+      ready = true;
+      yield* TestClock.adjust("6 seconds");
+      yield* nextCatalogs;
+      yield* nextCatalogs;
+      expect(probes.length).toBe(10);
+      yield* TestClock.adjust("2 minutes");
+      expect(probes.length).toBe(10);
+
+      ready = false;
+      yield* service.probePeers({});
+      yield* Fiber.interrupt(subscription);
+      yield* TestClock.adjust("2 minutes");
+      expect(probes.length).toBe(11);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("takes over approvals only while a subscriber shows them", () =>
+    Effect.gen(function* () {
+      let peers = 1;
+      const { service, spawned } = yield* setup((args) => {
+        if (!args.join(" ").startsWith("api overview")) return reply(args);
+        const overview = JSON.parse(overviewReply);
+        return JSON.stringify({ ...overview, peers: overview.peers.slice(0, peers) });
+      });
+      const viewerEvents = yield* Queue.unbounded<AgentLendStreamEvent>();
+      yield* service.subscribe({ showsApprovals: false }).pipe(
+        Stream.runForEach((event) => Queue.offer(viewerEvents, event)),
+        Effect.forkScoped,
+      );
+      const nextSnapshot = Queue.take(viewerEvents).pipe(
+        Effect.repeat({ until: (event) => event._tag === "snapshot" }),
+      );
+      yield* nextSnapshot;
+      expect((yield* Queue.take(spawned)).args[1]).toBe("overview");
+      expect(yield* Queue.size(spawned)).toBe(0);
+
+      // Without the watch, a changed peer list is noticed by looking.
+      peers = 0;
+      yield* TestClock.adjust("30 seconds");
+      expect(yield* nextSnapshot).toMatchObject({ overview: { peers: [] } });
+
+      const approverEvents = yield* Queue.unbounded<AgentLendStreamEvent>();
+      const approver = yield* service.subscribe({ showsApprovals: true }).pipe(
+        Stream.runForEach((event) => Queue.offer(approverEvents, event)),
+        Effect.forkScoped,
+      );
+      const watch = yield* nextSpawned(spawned, "api approvals watch");
+      yield* Queue.offer(watch.stdout, pendingApprovalLine);
+      yield* Queue.take(approverEvents).pipe(
+        Effect.repeat({ until: (event) => event._tag === "approvalAdded" }),
+      );
+      yield* Queue.offer(watch.stdout, JSON.stringify({ type: "peers_changed" }));
+      expect(
+        yield* Queue.take(approverEvents).pipe(
+          Effect.repeat({ until: (event) => event._tag === "snapshot" }),
+        ),
+      ).toMatchObject({ overview: { pendingApprovals: [{ id: "a1" }] } });
+      expect(yield* Queue.take(viewerEvents)).toMatchObject({
+        _tag: "snapshot",
+        overview: { pendingApprovals: [] },
+      });
+
+      yield* Fiber.interrupt(approver);
+      expect(watch.killed).toBe(true);
+      expect(yield* Queue.size(viewerEvents)).toBe(0);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("withdraws pending approvals when the watch ends", () =>
+    Effect.gen(function* () {
+      const { service, spawned } = yield* setup(reply);
+      const events = yield* Queue.unbounded<AgentLendStreamEvent>();
+      yield* service.subscribe({ showsApprovals: true }).pipe(
+        Stream.runForEach((event) => Queue.offer(events, event)),
+        Effect.forkScoped,
+      );
+      const watch = yield* nextSpawned(spawned, "api approvals watch");
+      yield* Queue.offer(watch.stdout, pendingApprovalLine);
+      yield* Queue.take(events).pipe(
+        Effect.repeat({ until: (event) => event._tag === "approvalAdded" }),
+      );
+      yield* Queue.shutdown(watch.stdout);
+      expect(yield* Queue.take(events)).toMatchObject({
+        _tag: "approvalResolved",
+        approvalId: "a1",
+        approved: null,
+      });
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("lets a command that never reads its input answer for itself", () =>
+    Effect.gen(function* () {
+      const { service } = yield* setup(
+        (args) =>
+          args[1] === "join"
+            ? JSON.stringify({ error: { code: "denied", message: "invite expired" } })
+            : reply(args),
+        { brokenPipe: true },
+      );
+      expect(yield* service.getOverview).toMatchObject({ installed: true });
+      expect(yield* Effect.flip(service.joinPeer({ invite: "alend1:x" }))).toMatchObject({
+        reason: "denied",
+        message: "invite expired",
+      });
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
@@ -453,7 +587,7 @@ describe("AgentLendService", () => {
       expect(direct.shell).toBe(false);
       expect(direct.args).toEqual([script, "api", "overview"]);
 
-      yield* service.subscribe.pipe(Stream.runDrain, Effect.forkScoped);
+      yield* service.subscribe({ showsApprovals: true }).pipe(Stream.runDrain, Effect.forkScoped);
       const watch = yield* next.pipe(
         Effect.repeat({ until: (process) => process.args.includes("watch") }),
       );
@@ -487,7 +621,7 @@ describe("AgentLendService", () => {
     Effect.gen(function* () {
       const { service, spawned } = yield* setup(reply);
       const events = yield* Queue.unbounded<AgentLendStreamEvent>();
-      yield* service.subscribe.pipe(
+      yield* service.subscribe({ showsApprovals: true }).pipe(
         Stream.runForEach((e) => Queue.offer(events, e)),
         Effect.forkScoped,
       );
@@ -539,7 +673,7 @@ describe("AgentLendService", () => {
       const fileSystem = yield* FileSystem.FileSystem;
       const { service, ephemeral, spawned, stateDir } = yield* setup(reply);
       const events = yield* Queue.unbounded<AgentLendStreamEvent>();
-      yield* service.subscribe.pipe(
+      yield* service.subscribe({ showsApprovals: true }).pipe(
         Stream.runForEach((event) => Queue.offer(events, event)),
         Effect.forkScoped,
       );
@@ -617,6 +751,18 @@ describe("AgentLendService", () => {
         (event) => event._tag === "leaseUpdated" && event.lease.usedFiveHourPct === 7,
       );
       expect(usage).toMatchObject({ lease: { state: "active", fiveHourKnown: true } });
+
+      // agent-lend leaves out zeros, so a reset window arrives as a missing number.
+      yield* Queue.offer(
+        proxy.stdout,
+        JSON.stringify({
+          type: "usage",
+          status: { lease_id: "L1", state: "active", five_hour_known: true },
+        }),
+      );
+      expect(yield* nextEvent((event) => event._tag === "leaseUpdated")).toMatchObject({
+        lease: { usedFiveHourPct: 0, usedWeeklyPct: null, weeklyKnown: false },
+      });
 
       yield* Queue.offer(
         proxy.stdout,
@@ -777,9 +923,9 @@ describe("AgentLendService", () => {
       const { service, ephemeral, spawned } = yield* setup(customReply);
 
       const events = yield* Queue.unbounded<AgentLendStreamEvent>();
-      yield* Stream.runForEach(service.subscribe, (ev) => Queue.offer(events, ev)).pipe(
-        Effect.forkScoped,
-      );
+      yield* Stream.runForEach(service.subscribe({ showsApprovals: false }), (ev) =>
+        Queue.offer(events, ev),
+      ).pipe(Effect.forkScoped);
       const firstSnapshot = yield* Queue.take(events);
       expect(firstSnapshot._tag).toBe("snapshot");
 

@@ -1,8 +1,9 @@
+import { agentLendInstanceIdForLease } from "@t3tools/contracts/agentLend";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ServerConfig } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildModelOptions, groupByProvider } from "./modelOptions.ts";
+import { buildModelOptions, groupByProvider, isModelSelectionUnavailable } from "./modelOptions.ts";
 
 const makeConfig = (hiddenModels: ReadonlyArray<string>) =>
   ({
@@ -90,5 +91,14 @@ describe("buildModelOptions", () => {
       ["acpRegistry_devin", iconUrl],
       ["codex", null],
     ]);
+  });
+});
+
+describe("isModelSelectionUnavailable", () => {
+  it("blocks a borrowed session that ended, but not a removed instance", () => {
+    const ended = { instanceId: agentLendInstanceIdForLease("L1"), model: "a" };
+    expect(isModelSelectionUnavailable(makeConfig([]), ended, null)).toBe(true);
+    const removed = { ...select("a"), instanceId: "codex_work" } as ModelSelection;
+    expect(isModelSelectionUnavailable(makeConfig([]), removed, null)).toBe(false);
   });
 });

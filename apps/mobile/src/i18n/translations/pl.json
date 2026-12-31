@@ -6177,6 +6177,8 @@
   "d97bd583d69dc5a9": ["Polityka organizacji ", ["organization"], " nie zezwala na dostawcę ", ["label"], "."],
   "691c08f08800a319": "Dostawca niedozwolony",
   "7f6dda27bd0ba283": [["message"], " Wybierz inny model."],
+  "5fb6cb8fa5216537": "Pożyczona sesja się zakończyła",
+  "f7cf314125f66b58": "Wybierz inny model, aby kontynuować.",
   "06e3ce911dc8cc02": "Model wyłączony dla tego projektu",
   "daa3a3fe99993cdb": "Włącz go ponownie z poziomu webu albo desktopa, albo wybierz inny model.",
   "95893f3af79e8bf9": ["Model ", ["provider"], " niedostępny"],

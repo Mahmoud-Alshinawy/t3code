@@ -95,17 +95,23 @@ const OPENCODE_PROVIDER_LABELS: Record<(typeof AGENT_LEND_OPENCODE_PROVIDERS)[nu
 const NO_INPUT = {} as const;
 
 /** The live feed's state for an environment, or null until its first snapshot. */
-function useAgentLendLiveState(environmentId: EnvironmentId): AgentLendState | null {
-  return AsyncResult.getOrElse(useAtomValue(agentLendEnvironment.state(environmentId)), () => null);
+function useAgentLendLiveState(
+  environmentId: EnvironmentId,
+  showsApprovals: boolean,
+): AgentLendState | null {
+  const feed = showsApprovals ? agentLendEnvironment.approverState : agentLendEnvironment.state;
+  return AsyncResult.getOrElse(useAtomValue(feed(environmentId)), () => null);
 }
 
 /** The freshest overview: the query (refreshed after every command), else the feed's snapshot. */
-function useAgentLendOverview(environmentId: EnvironmentId): AgentLendOverview | null {
+function useAgentLendOverview(
+  environmentId: EnvironmentId,
+  live: AgentLendState | null,
+): AgentLendOverview | null {
   const queried = AsyncResult.getOrElse(
     useAtomValue(agentLendEnvironment.overview({ environmentId, input: NO_INPUT })),
     () => null,
   );
-  const live = useAgentLendLiveState(environmentId);
   return queried ?? live?.overview ?? null;
 }
 
@@ -123,7 +129,7 @@ export function AgentLendProviderListRow({
 }) {
   const gt = useGT();
   const registry = useContext(RegistryContext);
-  const overview = useAgentLendOverview(environmentId);
+  const overview = useAgentLendOverview(environmentId, useAgentLendLiveState(environmentId, false));
   const status = agentLendListStatus(overview, 0);
   const updateConfig = useAtomCommand(agentLendEnvironment.updateConfig, {
     reportFailure: false,
@@ -260,8 +266,8 @@ export function AgentLendSettingsDetail({
   readonly readOnly: boolean;
 }) {
   const registry = useContext(RegistryContext);
-  const overview = useAgentLendOverview(environmentId);
-  const live = useAgentLendLiveState(environmentId);
+  const live = useAgentLendLiveState(environmentId, !readOnly);
+  const overview = useAgentLendOverview(environmentId, live);
   const commands = useAgentLendAtomCommands(() =>
     registry.refresh(agentLendEnvironment.overview({ environmentId, input: NO_INPUT })),
   );
@@ -1550,20 +1556,6 @@ function LendingPolicySection({
                 }
                 void save("openCodeGoEnabled", { openCodeGoEnabled: false });
               }}
-            />
-          }
-        />
-        <SettingsRow
-          title={gt`Experimental agents`}
-          description={gt`Also lend agents Agent-Lend marks experimental.`}
-          control={
-            <Switch
-              checked={config.allowExperimentalAgents}
-              disabled={disabled}
-              aria-label={gt`Lend experimental agents`}
-              onCheckedChange={(checked) =>
-                void save("allowExperimentalAgents", { allowExperimentalAgents: Boolean(checked) })
-              }
             />
           }
         />

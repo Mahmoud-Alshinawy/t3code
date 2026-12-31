@@ -744,6 +744,53 @@ it("Enter on an empty prompt resumes an interrupted thread", async () => {
   );
 });
 
+it("a thread whose borrowed session ended sends nothing until the user picks their own provider", async () => {
+  const borrowed = ProviderInstanceId.make("agentlend_ended");
+  const driver = ProviderDriverKind.make("codex");
+  const history = threadWithHistory("lease-ended", 1, { instanceId: borrowed, model: "gpt-5.4" });
+  const thread = {
+    ...history,
+    // The saved provider thread is what lets a started thread switch providers.
+    providerThreads: coldClaudeThread(history.id).providerThreads.map((saved) => ({
+      ...saved,
+      driver,
+      providerInstanceId: borrowed,
+      nativeThreadRef: null,
+      contextUsage: null,
+    })),
+  };
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  const editor = page.getByTestId("composer-editor");
+  await userEvent.click(editor);
+  await insertText("continue please");
+
+  const blockedSend = page.getByRole("button", { name: "Borrowed session ended", exact: true });
+  await expect.element(blockedSend).toBeDisabled();
+  await userEvent.click(blockedSend, { force: true });
+  await userEvent.click(editor);
+  await userEvent.keyboard("{Enter}");
+  await expect.element(editor).toHaveTextContent("continue please");
+  const sent = () => dispatchedCommands().filter(({ type }) => type === "message.dispatch");
+  expect(sent()).toEqual([]);
+
+  await userEvent.click(page.getByRole("button", { name: "gpt-5.4", exact: true }));
+  await userEvent.click(page.getByRole("button", { name: "Codex", exact: true }));
+  await userEvent.click(page.getByRole("option", { name: /GPT-5\.5/ }));
+  await userEvent.click(page.getByRole("button", { name: "Submit message", exact: true }));
+
+  // The only message sent: neither blocked attempt went out late.
+  await vi.waitFor(() =>
+    expect(sent()).toEqual([
+      expect.objectContaining({
+        threadId: thread.id,
+        text: "continue please",
+        modelSelection: expect.objectContaining({ instanceId: "codex", model: "gpt-5.5" }),
+      }),
+    ]),
+  );
+});
+
 it("Escape in the empty composer shows Stop as Stopping, like a click", async () => {
   const history = threadWithHistory("stopping", 1);
   const runningRun = { ...history.runs[0]!, status: "running" as const, completedAt: null };

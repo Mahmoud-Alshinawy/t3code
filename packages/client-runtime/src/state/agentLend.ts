@@ -85,14 +85,22 @@ const applyAgentLendEvent = (
 export function createAgentLendEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
 ) {
+  const foldState = <E1, R1>(events: Stream.Stream<AgentLendStreamEvent, E1, R1>) =>
+    events.pipe(
+      Stream.scan((): AgentLendState | null => null, applyAgentLendEvent),
+      Stream.filter((state): state is AgentLendState => state !== null),
+    );
   const live = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
     label: "environment-data:agent-lend:state",
     tag: WS_METHODS.agentLendSubscribe,
-    transform: (events) =>
-      events.pipe(
-        Stream.scan((): AgentLendState | null => null, applyAgentLendEvent),
-        Stream.filter((state): state is AgentLendState => state !== null),
-      ),
+    transform: foldState,
+  });
+  const liveApprovals = createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+    label: "environment-data:agent-lend:approver-state",
+    tag: WS_METHODS.agentLendSubscribe,
+    // The lender's own desktop dialog stays off until this closes.
+    idleTtlMs: 0,
+    transform: foldState,
   });
   const overview = createEnvironmentRpcQueryAtomFamily(runtime, {
     label: "environment-data:agent-lend:overview",
@@ -110,8 +118,11 @@ export function createAgentLendEnvironmentAtoms<R, E>(
   const refreshPeers = (registry: AtomRegistry.AtomRegistry, environmentId: EnvironmentId) =>
     Effect.sync(() => registry.refresh(probePeers({ environmentId, input: {} })));
   return {
-    /** The live feed folded into state: overview, peer catalogs, running leases and approvals. */
+    /** The live feed folded into state: overview, peer catalogs and running leases. */
     state: (environmentId: EnvironmentId) => live({ environmentId, input: {} }),
+    /** `state` with approval requests, only for UI that shows them and can answer them. */
+    approverState: (environmentId: EnvironmentId) =>
+      liveApprovals({ environmentId, input: { showsApprovals: true } }),
     overview,
     probePeers,
     /** Probes again, however fresh the last probe is. */

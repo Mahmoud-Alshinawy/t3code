@@ -87,7 +87,6 @@ export const AgentLendPeerAutoApprove = Schema.Struct({
   maxFiveHourPct: orNull(Schema.Number),
   maxWeeklyPct: orNull(Schema.Number),
   maxUsd: orNull(Schema.Number),
-  maxTurns: Schema.optionalKey(Schema.Number),
   maxHours: orNull(Schema.Number),
   allowedAgents: emptyArrayOf(Schema.String),
 });
@@ -145,7 +144,6 @@ export const AgentLendLenderConfig = Schema.Struct({
   lendableAgents: emptyArrayOf(Schema.String),
   allowedOpenCodeProviders: emptyArrayOf(Schema.String),
   openCodeGoEnabled: orFalse,
-  allowExperimentalAgents: orFalse,
   allowedModels: emptyArrayOf(Schema.String),
   requireApproval: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   approvalTimeoutSeconds: orNull(Schema.Number),
@@ -277,6 +275,15 @@ export const AgentLendOverview = Schema.Struct({
 });
 export type AgentLendOverview = typeof AgentLendOverview.Type;
 
+export const AgentLendSubscribeInput = Schema.Struct({
+  /**
+   * The client shows approval requests and lets the user answer them. They then come here instead
+   * of the lender's own desktop dialog, so only claim it while that is true.
+   */
+  showsApprovals: Schema.optionalKey(Schema.Boolean),
+});
+export type AgentLendSubscribeInput = typeof AgentLendSubscribeInput.Type;
+
 /**
  * The live feed: a `snapshot` first, then changes. `leases` are the borrowed leases running in
  * this environment now, each backed by an ephemeral provider instance.
@@ -398,7 +405,6 @@ export const AgentLendUpdateConfigInput = Schema.Struct({
       shareUsageSummary: Schema.optionalKey(Schema.Boolean),
       allowedOpenCodeProviders: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
       openCodeGoEnabled: Schema.optionalKey(Schema.Boolean),
-      allowExperimentalAgents: Schema.optionalKey(Schema.Boolean),
       allowedModels: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
       requireApproval: Schema.optionalKey(Schema.Boolean),
       approvalTimeoutSeconds: Schema.optionalKey(NonNegative),

@@ -1,3 +1,4 @@
+import { isAgentLendInstanceId } from "@t3tools/contracts/agentLend";
 import { useMessages, msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
@@ -86,6 +87,7 @@ export function useComposerResume(input: ComposerResumeInput) {
   const { sendInFlight: sendInFlightRef } = draftSendState(routeThreadKey);
 
   const onResume = async () => {
+    const sendContext = composerRef.current?.getSendContext();
     if (
       !activeThread ||
       !canResume ||
@@ -94,7 +96,11 @@ export function useComposerResume(input: ComposerResumeInput) {
       isRevertingCheckpoint ||
       threadDetailLoading ||
       activeEnvironmentUnavailable ||
-      sendInFlightRef.current
+      sendInFlightRef.current ||
+      // An ended borrowed session: the composer says so, and the server would refuse the run.
+      (sendContext !== undefined &&
+        !sendContext.providerAvailable &&
+        isAgentLendInstanceId(sendContext.selectedModelSelection.instanceId))
     ) {
       return;
     }

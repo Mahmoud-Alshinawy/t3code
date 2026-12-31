@@ -5734,6 +5734,8 @@
   "d97bd583d69dc5a9": ["A política de ", ["organization"], " não permite o provedor ", ["label"], "."],
   "691c08f08800a319": "Provedor não permitido",
   "7f6dda27bd0ba283": [["message"], " Escolha outro modelo."],
+  "5fb6cb8fa5216537": "A sessão emprestada terminou",
+  "f7cf314125f66b58": "Escolha outro modelo para continuar.",
   "06e3ce911dc8cc02": "Modelo desativado neste projeto",
   "daa3a3fe99993cdb": "Ative-o novamente pela web ou pelo desktop, ou escolha outro modelo.",
   "95893f3af79e8bf9": ["Modelo do ", ["provider"], " indisponível"],

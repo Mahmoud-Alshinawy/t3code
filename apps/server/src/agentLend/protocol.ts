@@ -50,6 +50,30 @@ const usageFields = (lease: Json) => {
 };
 export const leaseFields = (value: unknown) =>
   ({ ...fields(value), ...usageFields(record(value)) }) as Json;
+/**
+ * A lender's lease status is a full snapshot whose Go fields are `omitempty`, so a missing field
+ * is a zero or a cleared one, never "unchanged". A missing percentage is only a zero when the
+ * lender says it has a reading for that window.
+ */
+export const leaseStatusFields = (value: unknown): Json => {
+  if (Object.keys(record(value)).length === 0) return {};
+  const status = leaseFields(value);
+  return {
+    resetsAt: null,
+    fiveHourCapPct: null,
+    weeklyCapPct: null,
+    maxUsd: null,
+    maxTokens: null,
+    fiveHourKnown: false,
+    weeklyKnown: false,
+    usedFiveHourPct: status.fiveHourKnown === true ? 0 : null,
+    usedWeeklyPct: status.weeklyKnown === true ? 0 : null,
+    // Counters start at zero; one without a cap stays hidden until it is used.
+    usedUsd: status.maxUsd == null ? null : 0,
+    usedTokens: status.maxTokens == null ? null : 0,
+    ...status,
+  };
+};
 export const overviewFields = (reply: Json) => {
   const daemon = record(reply.daemon);
   const status = record(daemon.status);
@@ -92,7 +116,7 @@ export const overviewFields = (reply: Json) => {
     activeLeases: rows(status.leases)
       .filter((l) => l.state === "active" || l.state === "paused" || l.state === "pending")
       .map((l) => ({
-        ...leaseFields(l),
+        ...leaseStatusFields(l),
         leaseId: l.id,
         peerName: l.peer,
         peerId: peers.find((p) => p.name === l.peer)?.id ?? l.peer,
@@ -162,7 +186,6 @@ export const configPatch = ({ lender: l, borrower: b }: AgentLendUpdateConfigInp
     share_usage_summary: l.shareUsageSummary,
     allowed_opencode_providers: l.allowedOpenCodeProviders,
     opencode_go_enabled: l.openCodeGoEnabled,
-    allow_experimental_agents: l.allowExperimentalAgents,
     allowed_models: l.allowedModels,
     default_lease_duration: duration(l.defaultMaxHours, 2),
     max_lease_duration: duration(l.maxLeaseHours, 24),

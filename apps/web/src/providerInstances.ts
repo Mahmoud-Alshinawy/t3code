@@ -1,4 +1,5 @@
 import * as Function from "effect/Function";
+import { isAgentLendInstanceId } from "@t3tools/contracts/agentLend";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { DEFAULT_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
@@ -242,6 +243,8 @@ export function resolveSelectableProviderInstanceEntry(
     if (requested && isSelectableProviderInstanceEntry(requested)) {
       return requested;
     }
+    // Falling back would charge the user's own account for a borrowed session that ended.
+    if (isAgentLendInstanceId(instanceId)) return undefined;
   }
   return (
     entries.find(isProviderInstanceHealthy) ??

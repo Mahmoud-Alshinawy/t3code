@@ -4355,7 +4355,13 @@ const layerWsRpc = (
           [WS_METHODS.serverReclaimDatabaseSpace]: () => databaseStorage.requestReclaim,
           [WS_METHODS.agentLendGetOverview]: (_input) => agentLend.getOverview,
           [WS_METHODS.agentLendProbePeers]: (input) => agentLend.probePeers(input),
-          [WS_METHODS.agentLendSubscribe]: (_input) => agentLend.subscribe,
+          [WS_METHODS.agentLendSubscribe]: (input) =>
+            // Showing a request without the scope to answer it would leave the lender stuck.
+            agentLend.subscribe({
+              showsApprovals:
+                input.showsApprovals === true &&
+                currentSession.scopes.includes(AuthProvidersManageScope),
+            }),
           [WS_METHODS.agentLendRequestLease]: (input) => agentLend.requestLease(input),
           [WS_METHODS.agentLendCancelLeaseRequest]: (input) => agentLend.cancelLeaseRequest(input),
           [WS_METHODS.agentLendReleaseLease]: (input) => agentLend.releaseLease(input),

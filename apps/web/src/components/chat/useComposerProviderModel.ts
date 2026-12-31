@@ -16,7 +16,7 @@ import {
 } from "../../providerInstances";
 import { type UnifiedSettings } from "@t3tools/contracts/settings";
 import { getComposerPromptInjectionState, getComposerProviderState } from "./composerProviderState";
-import { resolveComposerProviderSelection } from "../ChatView.logic";
+import { endedBorrowedInstanceId, resolveComposerProviderSelection } from "../ChatView.logic";
 
 const NO_PROVIDER_MODELS: ServerProvider["models"] = [];
 
@@ -67,8 +67,14 @@ export function useComposerProviderModel(
     lockedProvider,
     lockedInstanceId,
   });
+  // An ended borrowed session keeps its id, so anything sent regardless is refused by the server.
   const selectedInstanceId =
-    selection.selectedProviderEntry?.instanceId ?? NO_PROVIDER_MODEL_SELECTION.instanceId;
+    selection.selectedProviderEntry?.instanceId ??
+    endedBorrowedInstanceId(
+      providerInstanceEntries,
+      selection.unavailableProviderInstanceId ? [selection.unavailableProviderInstanceId] : [],
+    ) ??
+    NO_PROVIDER_MODEL_SELECTION.instanceId;
   const selectedProvider: ProviderDriverKind =
     selection.selectedProviderEntry?.driverKind ?? selection.requestedDriverKind;
   const modelState = deriveEffectiveComposerModelState({

@@ -48,6 +48,7 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import { ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
 import { ComposerContextId } from "@t3tools/contracts/composerContext";
+import { agentLendInstanceIdForLease } from "@t3tools/contracts/agentLend";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import * as DateTime from "effect/DateTime";
@@ -69,6 +70,7 @@ import { useComposerDraftStore } from "../composerDraftStore";
 import { makeThreadFixture, makeThreadProjectionFixture } from "../test-fixtures";
 import {
   getAntigravitySendBlockReason,
+  endedBorrowedInstanceId,
   resolveComposerProviderSelection,
   peekRememberedThreadTimeline,
   rememberReadyThreadTimeline,
@@ -316,6 +318,65 @@ describe("resolveComposerProviderSelection", () => {
       itemCount: 1,
     });
   }
+
+  it("never replaces a borrowed session that ended with the user's own account", () => {
+    const own = entry("codex");
+    const lease = agentLendInstanceIdForLease("L1");
+    const resolve = (entries: ReadonlyArray<typeof own>) => {
+      const thread = importedThread(lease);
+      return resolveComposerProviderSelection({
+        entries,
+        candidateInstanceIds: [lease, own.instanceId],
+        lockedProvider: deriveLockedProvider({
+          thread,
+          selectedProvider: null,
+          threadProvider: thread.modelSelection.instanceId,
+          providers: entries.map(({ snapshot }) => snapshot),
+        }),
+        lockedInstanceId: lease,
+      });
+    };
+
+    for (const entries of [
+      [own],
+      [own, entry("codex", lease, { availability: "unavailable" })],
+      [own, entry("codex", lease, { enabled: false })],
+    ]) {
+      expect(resolve(entries)).toMatchObject({
+        selectedProviderEntry: undefined,
+        unavailableProviderInstanceId: lease,
+      });
+      expect(endedBorrowedInstanceId(entries, [own.instanceId, lease])).toBe(lease);
+    }
+    const running = [own, entry("codex", lease)];
+    expect(resolve(running).selectedProviderEntry?.instanceId).toBe(lease);
+    expect(endedBorrowedInstanceId(running, [own.instanceId, lease])).toBeUndefined();
+    // The user's own missing instances still give way to another one.
+    expect(
+      resolveComposerProviderSelection({
+        entries: [own],
+        candidateInstanceIds: [ProviderInstanceId.make("codex_work")],
+        lockedProvider: null,
+        lockedInstanceId: null,
+      }).selectedProviderEntry,
+    ).toBe(own);
+
+    // Choosing one's own provider unblocks the thread, whose history names only the ended lease.
+    const thread = importedThread(lease);
+    expect(
+      resolveComposerProviderSelection({
+        entries: [own],
+        candidateInstanceIds: [own.instanceId, lease],
+        lockedProvider: deriveLockedProvider({
+          thread,
+          selectedProvider: own.instanceId,
+          threadProvider: lease,
+          providers: [own.snapshot],
+        }),
+        lockedInstanceId: lease,
+      }).selectedProviderEntry,
+    ).toBe(own);
+  });
 
   it.each([["claudeAgent", "claude_work"]])(
     "keeps imported %s history selectable through its custom instance",

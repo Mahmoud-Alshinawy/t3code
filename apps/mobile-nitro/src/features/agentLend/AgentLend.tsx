@@ -25,14 +25,15 @@ import { ActionRow, Note, SettingsPage, TextBlock, ToggleRow } from "../settings
 
 const readMinuteMs = () => Date.parse(`${minuteTick.getSnapshot()}:00.000Z`);
 
-function useLending(environmentId: EnvironmentId) {
+function useLending(environmentId: EnvironmentId, showsApprovals: boolean) {
   const m = useMessages();
-  const result = useAtomValue(agentLend.state(environmentId));
+  const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const feed = showsApprovals && manage ? agentLend.approverState : agentLend.state;
+  const result = useAtomValue(feed(environmentId));
   const state = AsyncResult.getOrElse(result, () => null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const operate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-  const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   async function run<A>(command: () => Promise<AtomCommandResult<A, unknown>>) {
     if (busy) return;
     setBusy(true);
@@ -60,7 +61,7 @@ function useLending(environmentId: EnvironmentId) {
 
 export function AgentLendScreen() {
   const { environmentId } = useRoute().params as SettingsRoutes["AgentLend"];
-  const { m, state, run, busy, operate, manage, notice } = useLending(environmentId);
+  const { m, state, run, busy, operate, manage, notice } = useLending(environmentId, true);
   const overview = state?.overview;
   const invite = async () => {
     const result = await run(() =>
@@ -310,7 +311,7 @@ export function AgentLendPicker({
   readonly options: ReadonlyArray<ModelOption>;
   readonly onSelect: (selection: ModelSelection) => void;
 }) {
-  const { m, state, run, busy, operate, notice } = useLending(environmentId);
+  const { m, state, run, busy, operate, notice } = useLending(environmentId, false);
   const probe = agentLend.probePeers({ environmentId, input: {} });
   const peers = useAtomValue(probe);
   const catalogs = state?.peerCatalogs.length

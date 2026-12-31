@@ -1,3 +1,4 @@
+import { isAgentLendInstanceId } from "@t3tools/contracts/agentLend";
 import type { OrchestrationV2ProviderCapabilities } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
@@ -25,6 +26,9 @@ export class ProviderAdapterRegistryLookupError extends Schema.TaggedError<Provi
   override get message(): string {
     if (this.instanceId === "grok") {
       return "The legacy Grok Build ACP integration was retired. Choose another provider to continue.";
+    }
+    if (isAgentLendInstanceId(this.instanceId)) {
+      return "The borrowed session has ended. Choose your own provider or borrow again to continue.";
     }
     return `No orchestration provider adapter is registered for ${this.instanceId}.`;
   }

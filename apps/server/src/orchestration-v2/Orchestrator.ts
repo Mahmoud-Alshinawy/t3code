@@ -1,5 +1,6 @@
 import { graphemeSegmenter } from "@t3tools/shared/graphemes";
 
+import { isAgentLendInstanceId } from "@t3tools/contracts/agentLend";
 import {
   type GuestShareId,
   type ProjectId,
@@ -9761,9 +9762,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     ) {
       const tail = queueTailModelSelection(projection);
       // A queued run can name an instance removed from settings since; it fails when it starts.
-      modelSelection = (yield* providerAdapters.list()).includes(tail.instanceId)
-        ? tail
-        : projection.thread.modelSelection;
+      // An ended borrowed session is refused instead: its stand-in would be the user's own account.
+      modelSelection =
+        isAgentLendInstanceId(tail.instanceId) ||
+        (yield* providerAdapters.list()).includes(tail.instanceId)
+          ? tail
+          : projection.thread.modelSelection;
     }
     yield* ensureGoalCommandSupported(command, command, modelSelection.instanceId);
     // A client send resumes a held queue. Answering a question leaves it paused.

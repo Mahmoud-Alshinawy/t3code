@@ -5912,6 +5912,8 @@
   "d97bd583d69dc5a9": ["Die Richtlinie von ", ["organization"], " erlaubt den Anbieter ", ["label"], " nicht."],
   "691c08f08800a319": "Anbieter nicht erlaubt",
   "7f6dda27bd0ba283": [["message"], " Wähle ein anderes Modell."],
+  "5fb6cb8fa5216537": "Geliehene Sitzung beendet",
+  "f7cf314125f66b58": "Wähle ein anderes Modell, um fortzufahren.",
   "06e3ce911dc8cc02": "Modell für dieses Projekt ausgeschaltet",
   "daa3a3fe99993cdb": "Schalte es im Web oder auf dem Desktop wieder ein oder wähle ein anderes Modell.",
   "95893f3af79e8bf9": [["provider"], "-Modell nicht verfügbar"],

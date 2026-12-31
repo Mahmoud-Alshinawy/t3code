@@ -5796,6 +5796,8 @@
   "d97bd583d69dc5a9": ["La politique de ", ["organization"], " n’autorise pas le fournisseur ", ["label"], "."],
   "691c08f08800a319": "Fournisseur non autorisé",
   "7f6dda27bd0ba283": [["message"], " Choisissez un autre modèle."],
+  "5fb6cb8fa5216537": "La session empruntée est terminée",
+  "f7cf314125f66b58": "Choisissez un autre modèle pour continuer.",
   "06e3ce911dc8cc02": "Modèle désactivé pour ce projet",
   "daa3a3fe99993cdb": "Réactivez-le depuis le web ou le bureau, ou choisissez un autre modèle.",
   "95893f3af79e8bf9": ["Modèle ", ["provider"], " indisponible"],

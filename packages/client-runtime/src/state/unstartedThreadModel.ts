@@ -1,3 +1,4 @@
+import { isAgentLendInstanceId } from "@t3tools/contracts/agentLend";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ServerProvider } from "@t3tools/contracts/server";
 
@@ -16,6 +17,8 @@ export function resolveUnstartedThreadModelSelection(
 ): ModelSelection {
   const selection = thread.modelSelection;
   if (thread.latestRun !== null || thread.itemCount > 0 || thread.runtime) return selection;
+  // The user picked the borrowed session; only they may move to their own account when it ends.
+  if (isAgentLendInstanceId(selection.instanceId)) return selection;
   const provider = providers.find((entry) => entry.instanceId === selection.instanceId);
   const unusable =
     provider === undefined

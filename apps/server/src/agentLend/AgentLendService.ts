@@ -48,6 +48,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
+import * as RcRef from "effect/RcRef";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -69,7 +70,7 @@ import {
   configPatch,
   fields,
   flags,
-  leaseFields,
+  leaseStatusFields,
   overviewFields,
   peerFields,
   proxyArgs,
@@ -108,7 +109,9 @@ const npmErrorHint = (stderr: string) => {
   return text === "" ? "" : ` ${text}`;
 };
 const API_TIMEOUT = Duration.seconds(20);
-const USAGE_RETRY_DELAY = "4 seconds";
+// Lenders retry a failed usage reading after a few seconds, older versions only after a minute.
+const USAGE_RETRY_DELAYS_SECONDS = [6, 8, 10, 14, 18, 20];
+const PEERS_POLL_INTERVAL = Duration.seconds(30);
 const PROBE_TIMEOUT = Duration.seconds(45);
 // Joining also pairs back the other way, which needs a second round trip.
 const JOIN_TIMEOUT = Duration.seconds(75);
@@ -260,8 +263,13 @@ export class AgentLendService extends Context.Service<
     readonly probePeers: (
       input: AgentLendProbePeersInput,
     ) => Effect.Effect<AgentLendProbePeersResult, AgentLendError>;
-    /** A snapshot, then live lease, peer and approval changes. */
-    readonly subscribe: Stream.Stream<AgentLendStreamEvent, AgentLendError>;
+    /**
+     * A snapshot, then live lease and peer changes. Only a subscriber that shows approval requests
+     * gets them; while there is one, agent-lend stops asking on the lender's desktop.
+     */
+    readonly subscribe: (options: {
+      readonly showsApprovals: boolean;
+    }) => Stream.Stream<AgentLendStreamEvent, AgentLendError>;
     readonly requestLease: (
       input: AgentLendRequestLeaseInput,
     ) => Effect.Effect<AgentLendRequestLeaseResult, AgentLendError>;
@@ -329,6 +337,7 @@ const make = Effect.gen(function* () {
     subscribers: 0,
   });
   const watcherLock = yield* Semaphore.make(1);
+  const subscribers = yield* Ref.make(0);
 
   const publish = (event: AgentLendStreamEvent) => PubSub.publish(events, event);
 
@@ -422,8 +431,22 @@ const make = Effect.gen(function* () {
     yield* Effect.annotateCurrentSpan({ "agent_lend.operation": operation });
     return yield* Effect.scoped(
       Effect.gen(function* () {
-        const child = yield* spawner.spawn(yield* makeCommand(command, args));
-        const write = Stream.run(Stream.encodeText(Stream.make(stdin ?? "")), child.stdin);
+        const child = yield* spawner.spawn(
+          yield* makeCommand(command, args, stdin === undefined ? { stdin: "ignore" } : undefined),
+        );
+        // A process that exits before reading its input breaks the pipe. Its own result says why,
+        // so the write only fails the run when the process cannot report.
+        const write =
+          stdin === undefined
+            ? Effect.void
+            : Stream.run(Stream.encodeText(Stream.make(stdin)), child.stdin).pipe(
+                Effect.catch((error) =>
+                  child.exitCode.pipe(
+                    Effect.asVoid,
+                    Effect.mapError(() => error),
+                  ),
+                ),
+              );
         const [stdout, stderr, code] = yield* Effect.all(
           [collectText(child.stdout), collectText(child.stderr), child.exitCode, write],
           { concurrency: "unbounded" },
@@ -504,7 +527,7 @@ const make = Effect.gen(function* () {
     const decoded = yield* decodeOverview({
       ...overviewFields(reply),
       missingDrivers,
-      pendingApprovals: [...(yield* Ref.get(approvals)).values()],
+      pendingApprovals: [],
       installed: true,
       binaryPath: binary,
     }).pipe(Effect.mapError(decodeFailure("getOverview")));
@@ -521,7 +544,7 @@ const make = Effect.gen(function* () {
   ) {
     yield* publish({
       _tag: "snapshot",
-      overview,
+      overview: { ...overview, pendingApprovals: [...(yield* Ref.get(approvals)).values()] },
       leases: yield* liveLeases,
       peerCatalogs: yield* Ref.get(peerCatalogs),
     });
@@ -554,36 +577,51 @@ const make = Effect.gen(function* () {
     const catalogs = ids?.length
       ? [...(yield* Ref.get(peerCatalogs)).filter((c) => !ids.includes(c.peer.id)), ...result]
       : result;
+    const driversChanged =
+      (yield* findMissingDrivers).join() !== (yield* Ref.get(lastMissingDrivers));
     yield* Ref.set(peerCatalogs, catalogs);
     yield* publish({ _tag: "peersUpdated", peerCatalogs: catalogs });
     // The probe drops lenders that removed this machine, and an agent may have been installed.
     const removed = replies.some(
       (reply) => Array.isArray(reply.peers) && reply.peers.some((peer) => peer?.removed === true),
     );
-    if (removed || (yield* findMissingDrivers).join() !== (yield* Ref.get(lastMissingDrivers))) {
+    if (removed || driversChanged) {
       yield* readOverview(true).pipe(Effect.flatMap(publishSnapshot), Effect.ignore);
     }
     return { peerCatalogs: result };
   });
 
+  const isLoadingUsage = (catalog: AgentLendPeerCatalog) =>
+    catalog.agents.some(
+      ({ usage }) => usage !== null && usage.fiveHourPct === null && usage.weeklyPct === null,
+    );
+  const loadingPeerIds = Ref.get(peerCatalogs).pipe(
+    Effect.map((catalogs) => catalogs.filter(isLoadingUsage).map(({ peer }) => peer.id)),
+  );
+
   /**
-   * A lender answers before its providers report usage, so numbers that were
-   * still loading are read again and reach clients through `peersUpdated`.
+   * A lender answers before its providers report usage, so numbers that were still loading are
+   * read again, while anyone is subscribed, and reach clients through `peersUpdated`.
    */
+  const retryLoadingUsage = Effect.gen(function* () {
+    for (const seconds of USAGE_RETRY_DELAYS_SECONDS) {
+      yield* Effect.sleep(Duration.seconds(seconds));
+      if ((yield* Ref.get(subscribers)) === 0) return;
+      const peerIds = yield* loadingPeerIds;
+      if (peerIds.length === 0) return;
+      yield* probeOnce({ peerIds }).pipe(Effect.ignore);
+    }
+  });
   const usageRetryPending = yield* Ref.make(false);
   const probePeers = Effect.fn("AgentLendService.probePeers")(function* (
     input: AgentLendProbePeersInput,
   ) {
     const result = yield* probeOnce(input);
-    const loading = result.peerCatalogs.some((catalog) =>
-      catalog.agents.some(
-        ({ usage }) => usage !== null && usage.fiveHourPct === null && usage.weeklyPct === null,
-      ),
-    );
-    if (loading && !(yield* Ref.getAndSet(usageRetryPending, true))) {
-      yield* Effect.sleep(USAGE_RETRY_DELAY).pipe(
-        Effect.andThen(probeOnce(input)),
-        Effect.ignore,
+    if (
+      result.peerCatalogs.some(isLoadingUsage) &&
+      !(yield* Ref.getAndSet(usageRetryPending, true))
+    ) {
+      yield* retryLoadingUsage.pipe(
         Effect.ensuring(Ref.set(usageRetryPending, false)),
         Effect.forkIn(serviceScope),
       );
@@ -754,7 +792,7 @@ const make = Effect.gen(function* () {
 
     // Per-line handling shares runLease's span. Answers whether the lease is over.
     const onLine = Effect.fnUntraced(function* (json: Json) {
-      const leaseJson = { ...fields(json.lease), ...leaseFields(json.status) };
+      const leaseJson = { ...fields(json.lease), ...leaseStatusFields(json.status) };
       const knownId = typeof leaseJson.leaseId === "string" ? leaseJson.leaseId : undefined;
       if (json.error !== undefined && json.type !== "error") json = { ...json, type: "error" };
       switch (json.type) {
@@ -1036,15 +1074,20 @@ const make = Effect.gen(function* () {
     yield* readOverview(true).pipe(Effect.flatMap(publishSnapshot), Effect.ignore);
   });
 
+  const clearApprovals = Ref.getAndSet(approvals, new Map()).pipe(
+    Effect.flatMap((before) =>
+      Effect.forEach(
+        before.keys(),
+        (approvalId) => publish({ _tag: "approvalResolved", approvalId, approved: null }),
+        { discard: true },
+      ),
+    ),
+  );
+
   const applyApprovalLine = Effect.fnUntraced(function* (json: Json) {
     switch (json.type) {
-      case "subscribed": {
-        const before = yield* Ref.get(approvals);
-        yield* Ref.set(approvals, new Map());
-        for (const id of before.keys())
-          yield* publish({ _tag: "approvalResolved", approvalId: id, approved: null });
-        return;
-      }
+      case "subscribed":
+        return yield* clearApprovals;
       case "pending": {
         const approval = decodeApproval(fields(json.approval));
         if (Option.isNone(approval)) return;
@@ -1099,7 +1142,8 @@ const make = Effect.gen(function* () {
         );
       }),
     );
-  });
+    // Nothing can answer these requests, or hear their outcome, once the watch or daemon is gone.
+  }).pipe(Effect.ensuring(clearApprovals));
 
   // Restarts the watch while anyone listens: the daemon may stop, start or be installed later.
   const watchApprovals = Effect.gen(function* () {
@@ -1136,10 +1180,32 @@ const make = Effect.gen(function* () {
         return yield* Ref.set(watcher, { ...state, subscribers });
       }
       yield* Ref.set(watcher, { subscribers: 0 });
-      yield* Ref.set(approvals, new Map());
       yield* Scope.close(state.scope, Exit.void);
     }),
   );
+
+  /**
+   * agent-lend only reports peer changes to whoever shows approval requests, so without such a
+   * client the others learn about them by looking.
+   */
+  const peersPoll = yield* RcRef.make({
+    acquire: Effect.gen(function* () {
+      let seen = "";
+      while (true) {
+        yield* Effect.sleep(PEERS_POLL_INTERVAL);
+        if ((yield* Ref.get(watcher)).scope !== undefined) continue;
+        yield* readOverview(true).pipe(
+          Effect.flatMap((overview) => {
+            const next = JSON.stringify(overview);
+            if (next === seen) return Effect.void;
+            seen = next;
+            return publishSnapshot(overview);
+          }),
+          Effect.ignore,
+        );
+      }
+    }).pipe(Effect.withSpan("AgentLendService.pollPeers"), Effect.forkScoped),
+  });
 
   /** Reconnects unexpired proxy leases recorded in `borrowed_leases.json` once per server boot. */
   const resumeBookLeases = Effect.fn("AgentLendService.resumeBookLeases")(function* (
@@ -1176,29 +1242,44 @@ const make = Effect.gen(function* () {
     }
   });
 
-  const subscribe = Stream.unwrap(
-    Effect.gen(function* () {
-      const subscription = yield* PubSub.subscribe(events);
-      yield* Effect.acquireRelease(acquireWatcher, () => releaseWatcher);
-      // The feed stays up when agent-lend is missing or failing, so clients can offer the fix.
-      const overview = yield* readOverview(true).pipe(
-        Effect.catchCause(() =>
-          findBinary.pipe(
-            Effect.map((binary) => emptyOverview(binary !== undefined, binary ?? null)),
+  /** What a client that does not show approval requests may see of an event. */
+  const withoutApprovals = (event: AgentLendStreamEvent): ReadonlyArray<AgentLendStreamEvent> => {
+    if (event._tag === "approvalAdded" || event._tag === "approvalResolved") return [];
+    if (event._tag !== "snapshot") return [event];
+    return [{ ...event, overview: { ...event.overview, pendingApprovals: [] } }];
+  };
+
+  const subscribe: AgentLendService["Service"]["subscribe"] = ({ showsApprovals }) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const subscription = yield* PubSub.subscribe(events);
+        yield* Effect.acquireRelease(
+          Ref.update(subscribers, (count) => count + 1),
+          () => Ref.update(subscribers, (count) => count - 1),
+        );
+        if (showsApprovals) yield* Effect.acquireRelease(acquireWatcher, () => releaseWatcher);
+        else yield* RcRef.get(peersPoll);
+        // The feed stays up when agent-lend is missing or failing, so clients can offer the fix.
+        const overview = yield* readOverview(true).pipe(
+          Effect.catchCause(() =>
+            findBinary.pipe(
+              Effect.map((binary) => emptyOverview(binary !== undefined, binary ?? null)),
+            ),
           ),
-        ),
-      );
-      yield* resumeBookLeases(overview);
-      const watched = [...(yield* Ref.get(approvals)).values()];
-      const snapshot: AgentLendStreamEvent = {
-        _tag: "snapshot",
-        overview: watched.length > 0 ? { ...overview, pendingApprovals: watched } : overview,
-        leases: yield* liveLeases,
-        peerCatalogs: yield* Ref.get(peerCatalogs),
-      };
-      return Stream.concat(Stream.make(snapshot), Stream.fromSubscription(subscription));
-    }),
-  );
+        );
+        yield* resumeBookLeases(overview);
+        const snapshot: AgentLendStreamEvent = {
+          _tag: "snapshot",
+          overview: { ...overview, pendingApprovals: [...(yield* Ref.get(approvals)).values()] },
+          leases: yield* liveLeases,
+          peerCatalogs: yield* Ref.get(peerCatalogs),
+        };
+        const feed = Stream.concat(Stream.make(snapshot), Stream.fromSubscription(subscription));
+        return showsApprovals
+          ? feed
+          : feed.pipe(Stream.flatMap((event) => Stream.fromIterable(withoutApprovals(event))));
+      }),
+    );
 
   const answerApproval = Effect.fn("AgentLendService.answerApproval")(function* (
     input: AgentLendAnswerApprovalInput,
@@ -1318,7 +1399,6 @@ const make = Effect.gen(function* () {
             "max-5h": rule?.maxFiveHourPct,
             "max-weekly": rule?.maxWeeklyPct,
             "max-usd": rule?.maxUsd,
-            "max-turns": rule?.maxTurns,
             "allowed-agents": rule?.allowedAgents.join(","),
           }),
         ],

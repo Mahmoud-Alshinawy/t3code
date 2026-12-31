@@ -1,3 +1,4 @@
+import { agentLendInstanceIdForLease } from "@t3tools/contracts/agentLend";
 import { describe, expect, it } from "vite-plus/test";
 
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
@@ -226,6 +227,12 @@ describe("mobile model options", () => {
     expect(isModelSelectionUnavailable(config, disabled, null)).toBe(true);
     expect(isModelSelectionUnavailable(config, removed, null)).toBe(false);
     expect(resolveSelectableModelSelection(null, disabled, null)).toBe(disabled);
+
+    // The user's own account must not stand in for a borrowed session that ended.
+    const ended = { instanceId: agentLendInstanceIdForLease("L1"), model: "gpt-5.6-sol" };
+    expect(resolveSelectableModelSelection(config, ended, null)).toBe(ended);
+    expect(isModelSelectionUnavailable(config, ended, null)).toBe(true);
+    expect(resolveDefaultableModelSelection(config, ended, null)).toBeNull();
   });
 
   it("keeps legacy models out of implicit defaults", () => {

@@ -5540,6 +5540,8 @@
   "d97bd583d69dc5a9": ["Policyn för ", ["organization"], " tillåter inte leverantören ", ["label"], "."],
   "691c08f08800a319": "Leverantören är inte tillåten",
   "7f6dda27bd0ba283": [["message"], " Välj en annan modell."],
+  "5fb6cb8fa5216537": "Den lånade sessionen har avslutats",
+  "f7cf314125f66b58": "Välj en annan modell för att fortsätta.",
   "06e3ce911dc8cc02": "Modellen är avstängd för det här projektet",
   "daa3a3fe99993cdb": "Slå på den igen från webben eller skrivbordet, eller välj en annan modell.",
   "95893f3af79e8bf9": ["Modellen för ", ["provider"], " är inte tillgänglig"],

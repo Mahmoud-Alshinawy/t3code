@@ -1,6 +1,7 @@
 import * as NodeSqlite from "node:sqlite";
 
 import { assert, it } from "@effect/vitest";
+import { agentLendInstanceIdForLease } from "@t3tools/contracts/agentLend";
 import {
   CheckpointId,
   CheckpointRef,
@@ -49,6 +50,7 @@ import * as EffectOutbox from "./EffectOutbox.ts";
 import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
@@ -3749,13 +3751,16 @@ it.effect("a message waits for the worktree a launch is still preparing", () =>
   }).pipe(Effect.provide(Layer.mergeAll(layerTest, WorktreeSetupTracker.layer))),
 );
 
-it.effect("queues a send behind a run whose instance was removed", () =>
+it.effect.each([
+  { name: "removed", removed: ProviderInstanceId.make("removedSeat"), refused: false },
+  // Falling back to the thread's own provider would charge the user's own account.
+  { name: "borrowed and ended", removed: agentLendInstanceIdForLease("L1"), refused: true },
+])("handles a send behind a run whose instance was $name", ({ removed, refused }) =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const threadId = ThreadId.make("thread:removed-instance");
     const providerThreadId = ProviderThreadId.make("provider-thread:removed-instance");
-    const removed = ProviderInstanceId.make("removedSeat");
     const now = yield* DateTime.now;
     yield* orchestrator.dispatch({
       type: "thread.create",
@@ -3825,7 +3830,7 @@ it.effect("queues a send behind a run whose instance was removed", () =>
     }
 
     const messageId = MessageId.make("message:removed-instance:send");
-    yield* orchestrator.dispatch({
+    const send = orchestrator.dispatch({
       type: "message.dispatch",
       commandId: CommandId.make("send-removed-instance"),
       threadId,
@@ -3838,6 +3843,17 @@ it.effect("queues a send behind a run whose instance was removed", () =>
       creationSource: "mcp",
     });
 
+    if (refused) {
+      const error = yield* Effect.flip(send);
+      assert.include(
+        userFacingDispatchErrorMessage(error) ?? "",
+        "The borrowed session has ended.",
+      );
+      const { runs } = yield* projections.getThreadProjection(threadId);
+      assert.isUndefined(runs.find((run) => run.userMessageId === messageId));
+      return;
+    }
+    yield* send;
     const sent = (yield* projections.getThreadProjection(threadId)).runs.find(
       (run) => run.userMessageId === messageId,
     );

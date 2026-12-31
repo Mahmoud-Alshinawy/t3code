@@ -1,3 +1,4 @@
+import { agentLendInstanceIdForLease } from "@t3tools/contracts/agentLend";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -50,5 +51,12 @@ describe("resolveUnstartedThreadModelSelection", () => {
     expect(resolveUnstartedThreadModelSelection(seeded, [], resolveDefault)).toBe(custom);
     expect(resolveDefault).toHaveBeenCalledTimes(1);
     expect(resolveUnstartedThreadModelSelection(seeded, loaded, () => null)).toBe(custom);
+  });
+
+  it("keeps an ended borrowed session, so the user's own account is never charged for it", () => {
+    const borrowed = { instanceId: agentLendInstanceIdForLease("L1"), model: "gpt-5.4" };
+    const thread = { ...unstarted, modelSelection: borrowed };
+    const loaded = [codexProvider({ installed: true, status: "ready" })];
+    expect(resolveUnstartedThreadModelSelection(thread, loaded, () => claude)).toBe(borrowed);
   });
 });

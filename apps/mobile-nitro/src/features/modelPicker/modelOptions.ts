@@ -226,6 +226,13 @@ export function isModelSelectionUnavailable(
   const provider = config.providers.find(
     (candidate) => candidate.instanceId === selection.instanceId,
   );
+  // An ended borrowed session: the user picks what replaces it, so their own account is not used.
+  if (
+    isAgentLendInstanceId(selection.instanceId) &&
+    (provider === undefined || provider.availability === "unavailable")
+  ) {
+    return true;
+  }
   const projectOverride =
     projectId && config.settings
       ? config.settings.projectSettingsOverrides[projectId]?.providerInstances?.[
