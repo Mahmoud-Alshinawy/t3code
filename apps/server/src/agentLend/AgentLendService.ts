@@ -574,9 +574,17 @@ const make = Effect.gen(function* () {
     const result = yield* decodePeerCatalogs(replies.flatMap(catalogFields)).pipe(
       Effect.mapError(decodeFailure("probePeers")),
     );
-    const catalogs = ids?.length
-      ? [...(yield* Ref.get(peerCatalogs)).filter((c) => !ids.includes(c.peer.id)), ...result]
-      : result;
+    let catalogs = result;
+    if (ids?.length) {
+      // Each friend keeps its place, so rows don't move under the pointer.
+      const fresh = new Map(result.map((catalog) => [catalog.peer.id, catalog]));
+      const known = (yield* Ref.get(peerCatalogs)).flatMap((catalog) => {
+        const next = fresh.get(catalog.peer.id);
+        fresh.delete(catalog.peer.id);
+        return next ? [next] : ids.includes(catalog.peer.id) ? [] : [catalog];
+      });
+      catalogs = [...known, ...fresh.values()];
+    }
     const driversChanged =
       (yield* findMissingDrivers).join() !== (yield* Ref.get(lastMissingDrivers));
     yield* Ref.set(peerCatalogs, catalogs);

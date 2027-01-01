@@ -472,6 +472,43 @@ describe("AgentLendService", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
+  it.effect("keeps friends in order when one friend's usage arrives late", () =>
+    Effect.gen(function* () {
+      const peer = (id: string, usage: object) => ({
+        peer_id: id,
+        name: id,
+        online: true,
+        agents: [{ name: "claude", available: true, modes: ["proxy"], usage }],
+      });
+      const read = { reserve_pct: 25, five_hour_pct: 7 };
+      const { service } = yield* setup((args) => {
+        const command = args.join(" ");
+        if (!command.startsWith("api peers probe")) return reply(args);
+        return JSON.stringify({
+          peers: command.includes("--peer")
+            ? [peer("p1", read)]
+            : [peer("p1", { reserve_pct: 25 }), peer("p2", read)],
+        });
+      });
+      const events = yield* Queue.unbounded<AgentLendStreamEvent>();
+      yield* service.subscribe({ showsApprovals: false }).pipe(
+        Stream.runForEach((event) => Queue.offer(events, event)),
+        Effect.forkScoped,
+      );
+      const nextOrder = Queue.take(events).pipe(
+        Effect.repeat({ until: (event) => event._tag === "peersUpdated" }),
+        Effect.map((event) =>
+          event._tag === "peersUpdated" ? event.peerCatalogs.map((c) => c.peer.id) : [],
+        ),
+      );
+      yield* Queue.take(events);
+      yield* service.probePeers({});
+      expect(yield* nextOrder).toEqual(["p1", "p2"]);
+      yield* TestClock.adjust("6 seconds");
+      expect(yield* nextOrder).toEqual(["p1", "p2"]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("takes over approvals only while a subscriber shows them", () =>
     Effect.gen(function* () {
       let peers = 1;

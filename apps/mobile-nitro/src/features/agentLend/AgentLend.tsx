@@ -14,6 +14,7 @@ import { msg } from "gt-i18n";
 import { useRoute } from "nitro-ui-navigation";
 import { useState, useSyncExternalStore } from "react";
 import { useMessages } from "../../i18n/messages.ts";
+import { useAppForeground, useIsFocused } from "../../lib/screenState.ts";
 import type { SettingsRoutes } from "../../routes.ts";
 import { agentLend } from "../../state/agentLend.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -61,7 +62,13 @@ function useLending(environmentId: EnvironmentId, showsApprovals: boolean) {
 
 export function AgentLendScreen() {
   const { environmentId } = useRoute().params as SettingsRoutes["AgentLend"];
-  const { m, state, run, busy, operate, manage, notice } = useLending(environmentId, true);
+  // A hidden screen must not take approval requests away from the lender's desktop.
+  const focused = useIsFocused();
+  const foreground = useAppForeground();
+  const { m, state, run, busy, operate, manage, notice } = useLending(
+    environmentId,
+    focused && foreground,
+  );
   const overview = state?.overview;
   const invite = async () => {
     const result = await run(() =>
